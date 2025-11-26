@@ -1,27 +1,39 @@
 250930
 
-½
+½ ²
+≤ ≥ ‖
+∞ ± √
 
-θ 
-μ
-σ
+∇ ∫
+∑ ∏
+
+θ μ σ λ
+ℝ ℕ
+
+→ ← ↑ ↓ ↔
 
 
-인스턴스 만들기
+satisficing 하듯이 -> latent 알아도 lmbd 커지면 학습이 쉽다 true latent와의 괴리가 오히려 이득을 준다
 
-TS plot 전략
+lmbd -> hat theta
+theta - hat theta 구분 regret
 
-투명하게 모든 점을 색별로 그리고
-고른 점은 색깔을 넣고 (마커 까지 안 가도 될듯?)
+loss -> theta
+loss + ent -> theta hat
 
-실선으로 각자 실제 theta가 뭐였는지 그리고
+true theta hat
 
-일단 plot, 저장 
 
--> instance가 괜찮아 보이면 TS 진행
+훨씬 더 자세한 모니터링
 
-각자 infernece한 theta path가 있는 거고 (그 시점 t에 생각했던 theta) 이걸 옅게 그리고 (점선)
+251113
+• 원본 GPPVAE는 다음 순서로 사전학습된 VAE를 로드합니다.
 
-그리고 최종 순간 T의 posterior를 한 가지 arm에 대해서 그려봐야할듯
+  1. train_vae.py로 FaceVAE를 먼저 학습하고, vae.cfg.p와 weights/weights.00000.pt 등을 저장합니다.
+  2. train_gppvae.py 실행 시 --vae_cfg와 --vae_weights 옵션을 받아 위 파일들을 로드합니다. 기본 경로는 ../out/vae/…로 설정되어 있고,
+     옵션을 통해 다른 체크포인트를 지정할 수 있습니다.
+  3. vae = FaceVAE(**vae_cfg) 후, vae.load_state_dict(torch.load(opt.vae_weights))로 사전학습 가중치를 적용한 다음, GP와 함께 joint
+     training을 시작합니다.
 
-->
+  즉, 원본 코드는 사전학습된 VAE를 반드시 로드하도록 옵션/경로를 제공하고 있습니다. 지금 우리 구현에는 그 경로를 읽어오는 로직이 없
+  으니, 동일 동작을 하려면 config나 인자에 weight path를 추가하고 로더를 붙여야 합니다.

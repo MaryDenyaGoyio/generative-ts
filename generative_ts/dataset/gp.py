@@ -1,9 +1,13 @@
 import json
 import numpy as np
 import torch
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).parent.parent))
+from models.base import Model
 
 
-class GP_ts:
+class GP_ts(Model):
 
     def __init__(self, config_path=None, config_dict=None):
         if config_path is not None:
@@ -17,6 +21,7 @@ class GP_ts:
         self.v = data_cfg["v"]
         self.sigma_Y = data_cfg["std_Y"]
         self.sigma_f = data_cfg["sigma_f"]
+        self.typ = 'data'
 
     @staticmethod
     def _safe_solve(mat, rhs):
@@ -97,3 +102,8 @@ class GP_ts:
             "mean_samples": theta_mean.reshape(-1, 1),
             "var_samples": np.diag(theta_cov).reshape(-1, 1),
         }
+
+    def sample_z_t(self, Y_given, t_now, mask=None):
+        # posterior 함수 사용하여 t_now 시점의 latent 출력
+        post = self.posterior(Y_given, T=t_now+1, N=1, mask=mask)
+        return post['z_mean'][t_now], post['z_std'][t_now]

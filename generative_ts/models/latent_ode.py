@@ -5,6 +5,7 @@ from torch.distributions.normal import Normal
 from torch.distributions import kl_divergence
 import sys
 import os
+from pathlib import Path
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
@@ -14,6 +15,9 @@ project_root = os.path.dirname(os.path.dirname(current_dir))
 latent_ode_path = os.path.join(project_root, 'latent_ode')
 if latent_ode_path not in sys.path:
     sys.path.append(latent_ode_path)
+
+sys.path.append(str(Path(__file__).parent.parent))
+from models.base import Model
 
 # Import the original LatentODE implementation
 from latent_ode.lib.latent_ode import LatentODE
@@ -46,7 +50,7 @@ def create_LatentODE_ts_model(args, input_dim, z0_prior, obsrv_std, device,
     return model
 
 
-class LatentODE_ts(LatentODE):
+class LatentODE_ts(LatentODE, Model):
     """
     LatentODE for time series with custom decoder p(x_t | z_t) = N(z_t, std_Y^2).
     Inherits from original LatentODE and overrides decoder behavior.
@@ -116,6 +120,7 @@ class LatentODE_ts(LatentODE):
             n_labels=model.n_labels,
             train_classif_w_reconstr=model.train_classif_w_reconstr
         )
+        self.typ = 'learned'
 
     def get_gaussian_likelihood(self, truth, pred_y, mask=None):
         obsrv_std = torch.exp(self.log_obsrv_std)
@@ -359,7 +364,7 @@ class LatentODE_ts(LatentODE):
 
     def posterior_y(self, x_given, T, N, verbose=2):
         """
-        Adaptive posterior: p(x_{1:T} | x_{1:t_0}) - 배치 처리 우선, 실패시 순차 처리
+        Observation posterior: p(x_{1:T} | x_{1:t_0}) - 배치 처리 우선, 실패시 순차 처리
         """
         try:
             return self.posterior_batch(x_given, T, N, verbose)
@@ -368,7 +373,13 @@ class LatentODE_ts(LatentODE):
                 print(f"LatentODE batch processing failed: {e}, using sequential fallback")
             return self.posterior_sequential(x_given, T, N, verbose)
 
-    def posterior(self, x_given, T, N, verbose=2):
+    def posterior(self, x_given, T, N, mask=None, verbose=2):
+        """
+        Latent posterior with mask support
+        """
+        return self.posterior_y(x_given, T, N, verbose)
+
+    def posterior_latent(self, x_given, T, N, verbose=2):
         """
         Latent posterior: q(z_0 | x_{1:t_0}) -> z_{1:T}
         Returns latent state trajectory from posterior initial condition

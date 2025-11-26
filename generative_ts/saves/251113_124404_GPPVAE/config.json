@@ -1,0 +1,37 @@
+{
+  "model_type": "GPPVAE",
+  "dataset_path": "generative_ts/dataset/gp_samples_T300_tau10_v10_stdY1.0_sigmaf1",
+  "model": {
+    "vae": {
+      "x_dim": 1,
+      "theta_dim": 1,
+      "encoder_hidden_dims": [
+        1
+      ],
+      "decoder_hidden_dims": [
+        1
+      ],
+      "recon_std": 1.0,
+      "identity": true,
+      "min_std": 1.0
+    },
+    "kernel": {
+      "length_scale": 10.0,
+      "sigma_f": 1.0,
+      "alpha": 0.0,
+      "v": 10.0,
+      "T": 300
+    },
+    "optim": {
+      "vae_lr": 0.2,
+      "gp_lr": 0.1
+    }
+  },
+  "train": {
+    "num_sequences": 1000,
+    "batch_size": 100,
+    "n_epochs": 201,
+    "learning_rate": 0.001
+  },
+  "resume": false
+}

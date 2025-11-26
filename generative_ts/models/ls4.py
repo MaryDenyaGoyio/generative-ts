@@ -2,17 +2,20 @@ import os
 import sys
 import math
 import numpy as np
-import matplotlib.pyplot as plt 
+import matplotlib.pyplot as plt
 
 import torch
 import torch.nn as nn
+from pathlib import Path
 
 from ls4.models.ls4 import VAE as VAE_ls4
 from ls4.models.ls4 import Decoder as Decoder_ls4
 
+sys.path.append(str(Path(__file__).parent.parent))
+from models.base import Model
+
 
 class AttrDict(dict):
-    
     def __getattr__(self, k):
         try:    
             return self[k]
@@ -79,14 +82,15 @@ class Decoder_ts(Decoder_ls4):
         return x, x_std
 
 
-class LS4_ts(VAE_ls4):
+class LS4_ts(VAE_ls4, Model):
 
     def __init__(self, config):
         if not hasattr(config, 'n_labels'):
-            config.n_labels = 1 
+            config.n_labels = 1
         if not hasattr(config, 'classifier'):
-            config.classifier = False 
+            config.classifier = False
         super().__init__(config)
+        self.typ = 'learned'
 
         self.decoder = Decoder_ts(
             self.config.decoder,
@@ -311,7 +315,7 @@ class LS4_ts(VAE_ls4):
 
     def posterior_y(self, x_given, T, N, verbose=2):
         """
-        Adaptive posterior: p(x_{1:T} | x_{1:t_0}) - 배치 처리 우선, 실패시 순차 처리
+        Observation posterior: p(x_{1:T} | x_{1:t_0}) - 배치 처리 우선, 실패시 순차 처리
         """
         try:
             return self.posterior_batch(x_given, T, N, verbose)
@@ -320,7 +324,13 @@ class LS4_ts(VAE_ls4):
                 print(f"Batch processing failed: {e}, using sequential fallback")
             return self.posterior_sequential(x_given, T, N, verbose)
 
-    def posterior(self, x_given, T, N, verbose=2):
+    def posterior(self, x_given, T, N, mask=None, verbose=2):
+        """
+        Latent posterior with mask support
+        """
+        return self.posterior_y(x_given, T, N, verbose)
+
+    def posterior_latent(self, x_given, T, N, verbose=2):
         """
         Latent posterior: q(z_{1:T} | x_{1:t_0})
         Returns latent state posterior distribution

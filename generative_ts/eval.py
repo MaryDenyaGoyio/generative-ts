@@ -68,26 +68,32 @@ def plot_posterior_y(model, save_path, epoch, model_name=None, dataset_path=None
 
     # ---------------- 1) call posterior ----------------
     with torch.no_grad():
-        device = next(model.parameters()).device if hasattr(model, 'parameters') else 'cpu'
+        device = next(model.parameters()).device if model.typ == 'learned' else 'cpu'
         y_given = torch.tensor(y_sample[:t_0], dtype=torch.float32, device=device)
 
+        # Load ground-truth data model if available (for VRNN/LODE/LS4 comparison)
         if model_name.lower().replace('_ts','') in ['vrnn', 'lode', 'ls4'] and dataset_path is not None:
-            # Get data posterior model
             dataset_str = str(dataset_path)
             dataset_root = Path(dataset_path)
             config_path = dataset_root / 'config.json'
-            if dataset_path and 'ar1' in dataset_str.lower():
+            if 'ar1' in dataset_str.lower():
                 from .dataset.ar1 import AR1_ts
-                data_model_name, data_model = 'AR1', AR1_ts(config_path=config_path)
-            elif dataset_path and 'gp' in dataset_str.lower():
+                data_model = AR1_ts(config_path=config_path)
+                data_model_name = 'AR1'
+            elif 'gp' in dataset_str.lower():
                 from .dataset.gp import GP_ts
-                data_model_name, data_model = 'GP', GP_ts(config_path=config_path)
+                data_model = GP_ts(config_path=config_path)
+                data_model_name = 'GP'
+            else:
+                data_model = None
 
-            y_data_input = y_given.squeeze() if y_given.dim() > 1 else y_given # Data model input (T_0,)
-            post_data = data_model.posterior_y(y_data_input, T, N=N_samples)
-            posts[data_model_name.lower().replace('_ts','')] = post_data
+            if data_model is not None:
+                y_data_input = y_given.squeeze() if y_given.dim() > 1 else y_given
+                post_data = data_model.posterior(y_data_input, T, N=N_samples)
+                posts[data_model_name.lower()] = post_data
 
-        y_model_input = y_given.unsqueeze(-1).unsqueeze(1) if y_given.dim() == 1 else y_given.unsqueeze(1) if y_given.dim() == 2 else y_given # Model input (T_0, 1, 1)
+        # Call model's posterior (unified interface)
+        y_model_input = y_given.unsqueeze(-1).unsqueeze(1) if y_given.dim() == 1 else y_given.unsqueeze(1) if y_given.dim() == 2 else y_given
         post_model = model.posterior_y(y_model_input, T, N=N_samples)
         posts[model_name.lower().replace('_ts','')] = post_model
     
@@ -184,7 +190,7 @@ def plot_posterior(model, save_path, epoch, model_name=None, dataset_path=None, 
 
     # ---------------- 1) call posterior ----------------
     with torch.no_grad():
-        device = next(model.parameters()).device if hasattr(model, 'parameters') else 'cpu'
+        device = next(model.parameters()).device if model.typ == 'learned' else 'cpu'
 
         # Prepare input
         if M_idx is not None:
@@ -194,47 +200,39 @@ def plot_posterior(model, save_path, epoch, model_name=None, dataset_path=None, 
             y_input = torch.tensor(y_sample[:t_0], dtype=torch.float32, device=device)
             mask_arg = None
 
-        # Get data model posterior (GP/AR1)
-        data_model = None
-        data_model_name = None
-
-        if model_name.lower().replace('_ts','') in ['vrnn', 'lode', 'ls4']:
-            # Model is VRNN/LODE/LS4, need to load data model from dataset_path
-            dataset_str = str(dataset_path) if dataset_path else ""
-            config_path = Path(dataset_path) / 'config.json' if dataset_path else None
-            if dataset_path and 'ar1' in dataset_str.lower():
+        # Load ground-truth data model for comparison (only if we're evaluating learned model)
+        if model.typ == 'learned' and dataset_path is not None:
+            dataset_str = str(dataset_path)
+            config_path = Path(dataset_path) / 'config.json'
+            if 'ar1' in dataset_str.lower():
                 from .dataset.ar1 import AR1_ts
                 data_model = AR1_ts(config_path=config_path)
                 data_model_name = 'AR1'
-            elif dataset_path and 'gp' in dataset_str.lower():
+            elif 'gp' in dataset_str.lower():
                 from .dataset.gp import GP_ts
                 data_model = GP_ts(config_path=config_path)
                 data_model_name = 'GP'
-        else:
-            # Model is AR1/GP directly
-            data_model = model
-            data_model_name = model_name
-
-        # Compute data model posterior if available
-        if data_model is not None:
-            y_data_input = y_input if M_idx is not None else (y_input.squeeze() if y_input.dim() > 1 else y_input)
-            post_data = data_model.posterior(y_data_input, T, N=N_samples, mask=mask_arg)
-            posts[data_model_name.lower()] = post_data
-
-        # Get model posterior (VRNN/LODE/LS4)
-        if model_name.lower().replace('_ts','') in ['vrnn', 'lode', 'ls4']:
-            if M_idx is None:
-                # Original mode: prefix
-                y_model_input = y_input.unsqueeze(-1).unsqueeze(1) if y_input.dim() == 1 else y_input.unsqueeze(1) if y_input.dim() == 2 else y_input
-                post_model = model.posterior(y_model_input, T, N=N_samples)
-                posts[model_name.lower().replace('_ts','')] = post_model
             else:
-                # Masked mode: VRNN supports mask
-                if model_name.lower().replace('_ts','') == 'vrnn':
-                    y_model_input = torch.tensor(y_input, dtype=torch.float32, device=device) if isinstance(y_input, np.ndarray) else y_input
-                    y_model_input = y_model_input.unsqueeze(-1).unsqueeze(1) if y_model_input.dim() == 1 else y_model_input.unsqueeze(1) if y_model_input.dim() == 2 else y_model_input
-                    post_model = model.posterior(y_model_input, T, N=N_samples, mask=mask_arg)
-                    posts['vrnn'] = post_model
+                data_model = None
+
+            if data_model is not None:
+                y_data_input = y_input if M_idx is not None else (y_input.squeeze() if y_input.dim() > 1 else y_input)
+                post_data = data_model.posterior(y_data_input, T, N=N_samples, mask=mask_arg)
+                posts[data_model_name.lower()] = post_data
+
+        # Call model's posterior (unified interface)
+        if model.typ == 'data':
+            # AR1/GP: input is (T_0,) or (|M|,)
+            y_model_input = y_input if M_idx is not None else (y_input.squeeze() if y_input.dim() > 1 else y_input)
+        else:
+            # VRNN/LODE/LS4: input is (T_0, 1, D)
+            y_model_input = y_input.unsqueeze(-1).unsqueeze(1) if y_input.dim() == 1 else y_input.unsqueeze(1) if y_input.dim() == 2 else y_input
+            if isinstance(y_input, np.ndarray):
+                y_model_input = torch.tensor(y_model_input, dtype=torch.float32, device=device)
+
+        model_type = model_name.lower().replace('_ts','')
+        post_model = model.posterior(y_model_input, T, N=N_samples, mask=mask_arg)
+        posts[model_type] = post_model
     
 
 
@@ -331,6 +329,10 @@ def plot_sample(model, save_path, epoch, model_name=None, dataset_path=None, Y_t
     if model_name is None:
         model_name = model.__class__.__name__
 
+    # Skip GPPVAE (not RNN-based, requires different analysis)
+    if 'GPPVAE' in model_name:
+        return
+
     # Load test data - create test data if not provided
     data = _load_dataset(dataset_path, Y_test, theta_test, t_test, config)
     Y_test = data['Y_test']
@@ -358,10 +360,10 @@ def plot_sample(model, save_path, epoch, model_name=None, dataset_path=None, Y_t
     # Silently process model analysis
     
     # Convert to tensor
-    device = next(model.parameters()).device if hasattr(model, 'parameters') else 'cpu'
+    device = next(model.parameters()).device if model.typ == 'learned' else 'cpu'
     Y_test_np = np.array(Y_sample)
     Y_tensor = torch.tensor(Y_test_np, dtype=torch.float32, device=device)
-    
+
     # Extract inference and prior trajectories
     with torch.no_grad():
         if hasattr(model, 'compute_elbo_terms'):
@@ -558,10 +560,10 @@ def plot_sample(model, save_path, epoch, model_name=None, dataset_path=None, Y_t
 
                 # Use VRNN's forward method
                 post = model.forward(x_input)
-                
+
                 # Extract losses from forward pass post
-                kl_loss_total = post['kld_loss'].item()
-                nll_loss_total = post['nll_loss'].item()  
+                kl_loss_total = post.get('kld_loss', post.get('prior_kl', torch.tensor(0.0))).item()
+                nll_loss_total = post['nll_loss'].item()
                 ent_loss_total = post.get('ent_loss', torch.tensor(0.0)).item()
                 
                 

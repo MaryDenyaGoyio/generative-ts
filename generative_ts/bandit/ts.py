@@ -6,6 +6,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+from tqdm import tqdm
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 REPO_DIR = PROJECT_ROOT / "repos"
@@ -15,12 +16,15 @@ if REPO_DIR.exists():
         sys.path.append(repo_str)
 
 from ..utils.checkpoint import load_model_from_checkpoint
+from ..dataset.ar1 import AR1_ts
+from ..dataset.gp import GP_ts
 
 
-# instance 정보도 저장해야함
 
-def thompson_sampling(model, rewards_np: np.ndarray, latent_np: np.ndarray, n_samples: int = 1):
-    device = next(model.parameters()).device
+
+def thompson_sampling(model, rewards_np: np.ndarray, latent_np: np.ndarray, n_samples: int = 1, fixed_arm_value: float | None = None, baseline=None):
+
+    device = next(model.parameters()).device if model.typ == 'learned' else torch.device("cpu")
 
     rewards = torch.from_numpy(rewards_np).float().to(device)
     latent = latent_np[..., 0]
@@ -28,29 +32,45 @@ def thompson_sampling(model, rewards_np: np.ndarray, latent_np: np.ndarray, n_sa
     K, T, D = rewards.shape
     if D != 1:  raise ValueError("Only supports x_dim=1")
 
+
     observed = [[] for _ in range(K)]
     regret, choices = [], []
     theta_samples = np.zeros((T, K, n_samples), dtype=float)
 
-    for t in range(T):
-        theta_draws = np.zeros(K, dtype=float)
 
+    for t in range(T):
+        theta_draws = np.zeros(2 if K==1 else K, dtype=float)
+
+        # K arms
         for k in range(K):
             idx = np.asarray(observed[k], dtype=int)
 
-            if idx.size:    obs = rewards[k, torch.as_tensor(idx, device=device)]
-            else:           obs = torch.empty(0, D, device=device)
+            obs = rewards[k, torch.as_tensor(idx, device=device)] if idx.size else torch.empty(0, D, device=device)
 
-            z_t = model.sample_z_t(obs, target_t=t, mask=idx if idx.size else None, n_samples=n_samples)
-            z_np = z_t[:, 0].cpu().numpy()
+            # Unified interface: sample z_t | Y_M
+            z_t = model.sample_z_t(obs, t_now=t, mask=idx if idx.size else None, n_samples=n_samples)
+            z_np = z_t[:, 0].cpu().numpy() if isinstance(z_t, torch.Tensor) else z_t[:, 0]
 
             theta_draws[k], theta_samples[t, k] = float(z_np[0]), z_np
 
-        chosen = int(theta_draws.argmax())
-        observed[chosen].append(t)
-        inst_regret = float(latent[:, t].max()) - float(latent[chosen, t])
+        if K==1:    theta_draws[1] = fixed_arm_value # Fixed arm (K=1 only)
 
-        regret.append(inst_regret)
+        # Select arm
+        chosen = int(theta_draws.argmax())
+
+        # Update observations
+        if K==1 and chosen == 0:    observed[0].append(t)
+        elif not K==1:  observed[chosen].append(t)
+
+        # Regret
+        if K==1:
+            best_value = max(latent[0, t], fixed_arm_value)
+            chosen_value = latent[0, t] if chosen == 0 else fixed_arm_value
+        else:
+            best_value = float(latent[:, t].max())
+            chosen_value = float(latent[chosen, t])
+
+        regret.append(float(best_value - chosen_value))
         choices.append(chosen)
 
     return {
@@ -61,8 +81,8 @@ def thompson_sampling(model, rewards_np: np.ndarray, latent_np: np.ndarray, n_sa
 
 
 
-def _plot_run(model, rewards, latent, out, colors, arm_idx=0, post_samples=100, save_path=None):
-    device = next(model.parameters()).device
+def _plot_run(model, rewards, latent, out, colors, arm_idx=0, post_samples=100, save_path=None, fixed_arm_value=None, baseline=None):
+    device = next(model.parameters()).device if model.typ == 'learned' else torch.device("cpu")
 
     theta_samples = out.get("theta_samples")
     T = theta_samples.shape[0]
@@ -83,38 +103,52 @@ def _plot_run(model, rewards, latent, out, colors, arm_idx=0, post_samples=100, 
         3, 1, figsize=(8, 8), sharex=True, gridspec_kw={"height_ratios": [3, 1.5, 1]}
     )
 
-    # 1st
-    for k, c in enumerate(colors):
-        y_k = rewards[k, :T, 0]
-        ax_main.scatter(t, y_k, s=10, color=c, alpha=0.2)
-        ax_main.plot(t, latent[k, :T, 0], color=c, alpha=0.5)
-        ax_main.plot(t, theta_samples[:, k, 0], linestyle="--", color=c, alpha=0.7)
+    # 1st: K=1 (one-arm) vs K>=2 (multi-arm)
+    is_one_arm = fixed_arm_value is not None
+    num_plot_arms = 2 if is_one_arm else len(colors)
 
-        samples_k = theta_samples[:, k]
-        if samples_k.shape[1] > 1:
-            mean_k = samples_k.mean(axis=1)
-            std_k = samples_k.std(axis=1, ddof=0)
-            ax_main.fill_between(
-                t,
-                mean_k - 2 * std_k,
-                mean_k + 2 * std_k,
-                color=c,
-                alpha=0.3,
-                linewidth=0,
-            )
+    for k in range(num_plot_arms):
+        c = colors[k] if k < len(colors) else "gray"
 
-        if choices is not None:
-            picked = np.where(choices == k)[0]
-            if picked.size:
-                ax_main.scatter(picked, y_k[picked], s=10, color=c, alpha=0.9)
+        if is_one_arm and k == 1:
+            # Fixed arm
+            ax_main.axhline(fixed_arm_value, color=c, linestyle="-", linewidth=2, alpha=0.7, label="Fixed arm")
+            if choices is not None:
+                picked = np.where(choices == 1)[0]
+                if picked.size:
+                    ax_main.scatter(picked, [fixed_arm_value] * len(picked), s=10, color=c, alpha=0.9, marker="s")
+        else:
+            # Model arm(s)
+            arm_k = 0 if is_one_arm else k
+            label = "Model arm latent" if is_one_arm else None
+            ax_main.scatter(t, latent[arm_k, :T, 0], s=10, color=c, alpha=0.5, label=label)
 
-    ax_main.set_ylabel("reward / latent")
+            post_label = "Model arm posterior" if is_one_arm else None
+            ax_main.plot(t, theta_samples[:, arm_k, 0], linestyle="--", color=c, alpha=0.7, label=post_label)
 
-    # 2nd
+            samples_k = theta_samples[:, arm_k]
+            if samples_k.shape[1] > 1:
+                mean_k = samples_k.mean(axis=1)
+                std_k = samples_k.std(axis=1, ddof=0)
+                ax_main.fill_between(t, mean_k - 2 * std_k, mean_k + 2 * std_k, color=c, alpha=0.3, linewidth=0)
+
+            if choices is not None:
+                picked = np.where(choices == k)[0]
+                if picked.size:
+                    ax_main.scatter(picked, latent[arm_k, :T, 0][picked], s=10, color=c, alpha=0.9, marker="s")
+
+    if is_one_arm:
+        ax_main.legend(loc="upper right", fontsize=8)
+
+    ax_main.set_ylabel("latent")
+
+    # 2nd: unified posterior interface
     with torch.no_grad():
-        post = model.posterior(x_obs, T, post_samples, mask=mask_arg)
+        post = model.posterior(x_obs, T, post_samples, mask=mask_arg, verbose=0)
 
-    mu, sigma = post["z_mean"][:T, 0], post["z_std"][:T, 0]
+    mu, sigma = post["z_mean"], post["z_std"]
+    if mu.ndim > 1:
+        mu, sigma = mu[:T, 0], sigma[:T, 0]
 
     arm_color = colors[arm_idx]
     arm_rewards = rewards[arm_idx, :T, 0]
@@ -124,16 +158,16 @@ def _plot_run(model, rewards, latent, out, colors, arm_idx=0, post_samples=100, 
     if mask_idx.size:   ax_post.scatter(mask_idx, arm_rewards[mask_idx], s=10, color=arm_color, alpha=0.9)
 
     ax_post.plot(t, arm_latent, color=arm_color, alpha=0.5, label="latent")
-    
+
     ax_post.plot(t, mu, color=arm_color, linestyle="--", linewidth=2, label="posterior $\\mu$")
     ax_post.fill_between(t, mu - 2 * sigma, mu + 2 * sigma, color=arm_color, alpha=0.2)
-    
+
     ax_post.set_ylabel("posterior")
     ax_post.legend(loc="upper right", fontsize=8)
 
     # 3rd
     ax_reg.plot(t, np.cumsum(out["regret"]), color="black")
-    
+
     ax_reg.set_ylabel("cumulative regret")
     ax_reg.set_xlabel("t")
     fig.tight_layout()
@@ -148,95 +182,262 @@ def _plot_run(model, rewards, latent, out, colors, arm_idx=0, post_samples=100, 
 def run_ts(
     run_dir: str | Path,
     num_arms: int,
+    instance_indices: list[int] | int | None = None,
     n_samples: int = 1,
-    verbose: int = 1,
-    arm_idx: int = 0,
-    post_samples: int = 100,
-    save_path: str | Path | None = None,
-    recompute: bool = False,
-    instance_idx: int = 0,
+    n_reps: int = 1,
+    save_dir: str | Path | None = None,
+    force_recompute: bool = False,
+    baseline: str | None = None,  # "ar1" or "gp"
+    dataset_path: str | Path | None = None,  # baseline 전용: 데이터셋 직접 지정
+    make_plots: bool = False,
+    plot_config: dict | None = None,
 ):
 
-    # set path
-    run_path = Path(run_dir)
-    if not run_path.exists():
-        candidate = PROJECT_ROOT / "generative_ts" / "saves" / str(run_dir)
-        if candidate.exists():  run_path = candidate
-    if not run_path.exists():   raise FileNotFoundError(f"run_dir not found: {run_dir}")
+    plot_cfg = plot_config or {}
 
-    save_dir = run_path / "ts" if save_path is None else Path(save_dir)
-    save_dir.mkdir(parents=True, exist_ok=True)
+    # baseline 전용 모드: dataset_path로 직접 실행
+    if baseline is not None and dataset_path is not None:
+        data_dir = Path(dataset_path)
+        if not data_dir.exists():
+            candidate = PROJECT_ROOT / dataset_path
+            if candidate.exists():  data_dir = candidate
+        if not data_dir.exists():   raise FileNotFoundError(f"dataset not found: {dataset_path}")
 
+        # config 로드 (data_dir/config.json)
+        import json
+        from datetime import datetime
+        config_path = data_dir / "config.json"
+        if not config_path.exists():    raise FileNotFoundError(f"config.json not found in {data_dir}")
+        with open(config_path, 'r') as f:   config = json.load(f)
 
-    # set model & data
-    resume = load_model_from_checkpoint(run_path)
-    model = resume["model"].eval()
+        # 모델 생성
+        if baseline.lower() == "ar1":
+            model = AR1_ts(config_dict=config)
+        elif baseline.lower() == "gp":
+            model = GP_ts(config_dict=config)
+        else:
+            raise ValueError(f"Unknown baseline: {baseline}")
 
-    dataset_path = resume["config"].get("dataset_path")
-    if dataset_path is None:    raise KeyError("dataset_path not found")
+        # saves 폴더에 저장: YYMMDD_HHMMSS_AR1_stdYX
+        std_Y = config.get("data", {}).get("std_Y", 1)
+        timestamp = datetime.now().strftime("%y%m%d_%H%M%S")
+        save_name = f"{timestamp}_{baseline.upper()}_stdY{std_Y}"
+        save_dir = PROJECT_ROOT / "generative_ts" / "saves" / save_name / "ts" if save_dir is None else Path(save_dir)
+        save_dir.mkdir(parents=True, exist_ok=True)
 
-    data_dir = Path(dataset_path)
-    if not data_dir.exists():
-        candidate = PROJECT_ROOT / dataset_path
-        if candidate.exists():  data_dir = candidate
-    if not data_dir.exists():   raise FileNotFoundError(f"dataset not found: {dataset_path}")
+    else:
+        # 기존 모드: checkpoint 기반
+        run_path = Path(run_dir)
+        if not run_path.exists():
+            candidate = PROJECT_ROOT / "generative_ts" / "saves" / str(run_dir)
+            if candidate.exists():  run_path = candidate
+        if not run_path.exists():   raise FileNotFoundError(f"run_dir not found: {run_dir}")
+
+        save_dir = run_path / "ts" if save_dir is None else Path(save_dir)
+        save_dir.mkdir(parents=True, exist_ok=True)
+
+        resume = load_model_from_checkpoint(run_path)
+        config = resume["config"]
+
+        if baseline is None:
+            model = resume["model"].eval()
+        elif baseline.lower() == "ar1":
+            model = AR1_ts(config_dict=config)
+        elif baseline.lower() == "gp":
+            model = GP_ts(config_dict=config)
+        else:
+            raise ValueError(f"Unknown baseline: {baseline}")
+
+        dataset_path = config.get("dataset_path")
+        if dataset_path is None:    raise KeyError("dataset_path not found")
+
+        data_dir = Path(dataset_path)
+        if not data_dir.exists():
+            candidate = PROJECT_ROOT / dataset_path
+            if candidate.exists():  data_dir = candidate
+        if not data_dir.exists():   raise FileNotFoundError(f"dataset not found: {dataset_path}")
 
     Y = np.load(data_dir / "outcome_Y.npy")
     theta = np.load(data_dir / "latent_theta.npy")
 
-    rewards, latent = Y[start:end], theta[start:end]
+    # K=1: fixed arm value 계산
+    fixed_arm_value = None
+    if num_arms == 1:
+        fixed_arm_value = float(Y.mean())
 
+    # instance_indices 처리
+    if isinstance(instance_indices, int):
+        instance_indices = [instance_indices]
+    elif instance_indices is None:
+        # K=1일 때는 데이터 개수만큼, K>=2일 때는 num_arms씩 묶음
+        if num_arms == 1:
+            instance_indices = list(range(len(Y)))
+        else:
+            instance_indices = list(range(0, len(Y), num_arms))
 
-    # set results
-    result_path = base_dir / f"TS_idx{instance_idx}_K{num_arms}.npz"
+    # batch 실행 여부 판단
+    is_batch = len(instance_indices) > 1
+    result_path = save_dir / f"TS_K{num_arms}.npz"
 
-    if result_path.exists() and not recompute:  
+    # 기존 결과 로드
+    existing_results = {}
+    loaded_fixed_arm_value = None
+    if result_path.exists() and not force_recompute:
         with np.load(result_path) as data:
-            out = {
-                "choices": data["choices"],
-                "regret": data["regret"],
-                "theta_samples": data["theta_samples"],
-            }
-    else:
-        out = thompson_sampling(model, rewards, latent, n_samples)
+            loaded_fixed_arm_value = float(data["fixed_arm_value"]) if "fixed_arm_value" in data else None
+            for i, idx in enumerate(data["instance_idx"]):
+                key = (int(idx), int(data.get("n_samples", [n_samples] * len(data["instance_idx"]))[i] if "n_samples" in data else n_samples),
+                       int(data.get("n_reps", [n_reps] * len(data["instance_idx"]))[i] if "n_reps" in data else n_reps))
+                existing_results[key] = {
+                    "choices": data["choices"][i],
+                    "regret": data["regret"][i],
+                    "theta_samples": data["theta_samples"][i],
+                }
 
-        result_path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            result_path,
-            choices=out["choices"],
-            regret=out["regret"],
-            theta_samples=out["theta_samples"],
+    # fixed_arm_value 일관성 확인
+    if loaded_fixed_arm_value is not None and fixed_arm_value is not None:
+        if abs(loaded_fixed_arm_value - fixed_arm_value) > 1e-6:
+            print(f"Warning: loaded fixed_arm_value ({loaded_fixed_arm_value:.4f}) != current ({fixed_arm_value:.4f})")
+
+    all_results = {"choices": [], "regret": [], "theta_samples": [], "instance_idx": [], "n_samples": [], "n_reps": []}
+
+    for idx in tqdm(instance_indices, desc=f"Running TS K={num_arms}"):
+        key = (idx, n_samples, n_reps)
+
+        # 이미 있고 조건이 일치하면 재사용
+        if key in existing_results and not force_recompute:
+            all_results["choices"].append(existing_results[key]["choices"])
+            all_results["regret"].append(existing_results[key]["regret"])
+            all_results["theta_samples"].append(existing_results[key]["theta_samples"])
+            all_results["instance_idx"].append(idx)
+            all_results["n_samples"].append(n_samples)
+            all_results["n_reps"].append(n_reps)
+            continue
+
+        # 새로 계산
+        start, end = idx, idx + num_arms
+        if end > len(Y):
+            raise ValueError(f"instance {idx} out of bounds (K={num_arms}, N={len(Y)})")
+
+        rewards, latent = Y[start:end], theta[start:end]
+
+        # n_reps만큼 반복하여 평균
+        rep_results = {"choices": [], "regret": [], "theta_samples": []}
+        for _ in range(n_reps):
+            out = thompson_sampling(model, rewards, latent, n_samples, fixed_arm_value=fixed_arm_value, baseline=baseline)
+            rep_results["choices"].append(out["choices"])
+            rep_results["regret"].append(out["regret"])
+            rep_results["theta_samples"].append(out["theta_samples"])
+
+        # 평균 또는 첫 번째 결과 저장 (n_reps=1이면 동일)
+        all_results["choices"].append(rep_results["choices"][0] if n_reps == 1 else np.mean(rep_results["choices"], axis=0))
+        all_results["regret"].append(rep_results["regret"][0] if n_reps == 1 else np.mean(rep_results["regret"], axis=0))
+        all_results["theta_samples"].append(rep_results["theta_samples"][0] if n_reps == 1 else np.mean(rep_results["theta_samples"], axis=0))
+        all_results["instance_idx"].append(idx)
+        all_results["n_samples"].append(n_samples)
+        all_results["n_reps"].append(n_reps)
+
+        # 각 instance마다 저장 (중간에 끊겨도 복구 가능)
+        if is_batch:
+            save_dict = {
+                "choices": np.array(all_results["choices"]),
+                "regret": np.array(all_results["regret"]),
+                "theta_samples": np.array(all_results["theta_samples"]),
+                "instance_idx": np.array(all_results["instance_idx"]),
+                "n_samples": np.array(all_results["n_samples"]),
+                "n_reps": np.array(all_results["n_reps"]),
+            }
+            if fixed_arm_value is not None:
+                save_dict["fixed_arm_value"] = fixed_arm_value
+            np.savez_compressed(result_path, **save_dict)
+
+    save_dict = {
+        "choices": np.array(all_results["choices"]),
+        "regret": np.array(all_results["regret"]),
+        "theta_samples": np.array(all_results["theta_samples"]),
+        "instance_idx": np.array(all_results["instance_idx"]),
+        "n_samples": np.array(all_results["n_samples"]),
+        "n_reps": np.array(all_results["n_reps"]),
+    }
+    if fixed_arm_value is not None:
+        save_dict["fixed_arm_value"] = fixed_arm_value
+    np.savez_compressed(result_path, **save_dict)
+
+    if make_plots:
+        _generate_ts_plots(
+            model=model,
+            rewards_array=Y,
+            latent_array=theta,
+            results=all_results,
+            instance_indices=instance_indices,
+            num_arms=num_arms,
+            fixed_arm_value=fixed_arm_value,
+            save_dir=save_dir,
+            baseline=baseline,
+            plot_config=plot_cfg,
         )
 
-
-    # plot
-    if verbose:
-        cmap = plt.get_cmap("tab10", num_arms)
-        colors = [cmap(i) for i in range(num_arms)]
-        
-        instance_path = save_dir / f"instance_idx{instance_idx}.png"
-        run_plot_path = save_dir / f"TS_idx{instance_idx}.png"
+    return all_results if is_batch else all_results["choices"][0]
 
 
-        # instance plot
+def _generate_ts_plots(
+    *,
+    model,
+    rewards_array: np.ndarray,
+    latent_array: np.ndarray,
+    results: dict[str, list[np.ndarray]],
+    instance_indices: list[int],
+    num_arms: int,
+    fixed_arm_value: float | None,
+    save_dir: Path,
+    baseline: str | None,
+    plot_config: dict[str, int | float],
+) -> None:
+    arm_idx = int(plot_config.get("arm_idx", 0))
+    post_samples = int(plot_config.get("post_samples", 100))
+
+    cmap = plt.get_cmap("tab10", max(num_arms, 1))
+    colors = [cmap(i) for i in range(max(num_arms, 1))]
+
+    plot_dir = Path(save_dir) / "plots"
+    plot_dir.mkdir(parents=True, exist_ok=True)
+
+    for i, idx in enumerate(instance_indices):
+        start, end = idx, idx + num_arms
+        rewards = rewards_array[start:end]
+        latent = latent_array[start:end]
+
+        out = {
+            "choices": results["choices"][i],
+            "regret": results["regret"][i],
+            "theta_samples": results["theta_samples"][i],
+        }
+
+        instance_path = plot_dir / f"instance_K{num_arms}_idx{idx}.png"
+        run_plot_path = plot_dir / f"TS_K{num_arms}_idx{idx}.png"
+
         t = np.arange(rewards.shape[1])
-
         fig, ax = plt.subplots(figsize=(8, 4))
-        for k, c in enumerate(colors):
-            ax.scatter(t, rewards[k, :, 0], s=12, color=c, alpha=0.25)
-            ax.plot(t, latent[k, :, 0], color=c, alpha=0.5)
+
+        if fixed_arm_value is not None:
+            c_vrnn = colors[0]
+            c_fixed = colors[1] if len(colors) > 1 else "gray"
+            ax.scatter(t, rewards[0, :, 0], s=12, color=c_vrnn, alpha=0.25, label="VRNN arm outcome")
+            ax.plot(t, latent[0, :, 0], color=c_vrnn, alpha=0.5, label="VRNN arm latent")
+            ax.axhline(fixed_arm_value, color=c_fixed, linestyle="-", linewidth=2, alpha=0.7, label=f"Fixed arm ({fixed_arm_value:.2f})")
+            ax.legend(loc="upper right", fontsize=8)
+        else:
+            for k, c in enumerate(colors[:num_arms]):
+                ax.scatter(t, rewards[k, :, 0], s=12, color=c, alpha=0.25)
+                ax.plot(t, latent[k, :, 0], color=c, alpha=0.5)
 
         ax.set_title("Bandit instance")
         ax.set_xlabel("t")
-        ax.set_ylabel("reward")
+        ax.set_ylabel("reward / latent")
         fig.tight_layout()
-
-        instance_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(instance_path, dpi=150)
         plt.close(fig)
 
-
-        # TS plot
         _plot_run(
             model,
             rewards,
@@ -246,6 +447,52 @@ def run_ts(
             arm_idx=arm_idx,
             post_samples=post_samples,
             save_path=run_plot_path,
+            fixed_arm_value=fixed_arm_value,
+            baseline=baseline,
         )
 
-    return out
+
+
+
+
+def compare_cumulative_regret(npz_paths: list[str | Path], labels: list[str], save_path: str | Path):
+    """
+    여러 TS 결과의 cumulative regret 비교
+
+    Parameters:
+    -----------
+    npz_paths : list[str | Path]
+        TS_K{num_arms}.npz 파일 경로 리스트
+    labels : list[str]
+        각 결과의 라벨
+    save_path : str | Path
+        저장할 그림 경로
+    """
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    for npz_path, label in zip(npz_paths, labels):
+        with np.load(npz_path) as data:
+            regrets = data["regret"]  # (N, T)
+
+        # cumulative regret 계산
+        cum_regrets = np.cumsum(regrets, axis=1)  # (N, T)
+
+        # 평균 및 표준편차
+        mean_cum = cum_regrets.mean(axis=0)
+        std_cum = cum_regrets.std(axis=0)
+
+        t = np.arange(len(mean_cum))
+
+        ax.plot(t, mean_cum, label=label, linewidth=2)
+        ax.fill_between(t, mean_cum - 2 * std_cum, mean_cum + 2 * std_cum, alpha=0.2)
+
+    ax.set_xlabel("t")
+    ax.set_ylabel("Cumulative Regret (±2σ)")
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+
+    Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+    print(f"Saved: {save_path}")

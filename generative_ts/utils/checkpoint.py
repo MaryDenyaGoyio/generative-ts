@@ -47,6 +47,11 @@ def load_model_from_checkpoint(checkpoint_path):
             std_Y=config['data'].get('std_Y', 0.01)
         )
         model_path = checkpoint_path / "model_LatentODE.pth"
+    
+    elif model_type == "GPPVAE":
+        from generative_ts.models.gppvae import GPPVAE_ts
+        model = GPPVAE_ts(config['model'])
+        model_path = checkpoint_path / "model_GPPVAE.pth"
 
     model = model.to(device)
     checkpoint_data = torch.load(model_path, map_location=device, weights_only=False)

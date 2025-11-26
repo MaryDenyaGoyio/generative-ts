@@ -2,25 +2,31 @@ import os
 import sys
 import math
 import numpy as np
-import matplotlib.pyplot as plt 
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
 
 import torch
 import torch.nn as nn
+from pathlib import Path
+sys.path.append(str(Path(__file__).parent.parent))
+from models.base import Model
+from VariationalRecurrentNeuralNetwork.model import VRNN
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 
 
-from VariationalRecurrentNeuralNetwork.model import VRNN
 
-class VRNN_ts(VRNN):
+class VRNN_ts(VRNN, Model):
 
     def __init__(self, x_dim, z_dim, h_dim, n_layers, std_Y, lmbd=0, lr_std=False, verbose=0):
         super().__init__(x_dim=x_dim, h_dim=h_dim, z_dim=z_dim, n_layers=n_layers)
-        
+
         self.lmbd = lmbd
         self.log_std_y = nn.Parameter(torch.log(torch.tensor(std_Y))) if lr_std else torch.log(torch.tensor(std_Y))
         self.verbose, self.device = verbose, DEVICE
+        self.typ = 'learned'
     
 
     def _reparameterized_sample(self, mean, std):
@@ -76,23 +82,23 @@ class VRNN_ts(VRNN):
 
 
 
-    def posterior_batch(self, x_given, T, N, mask=None, verbose=0):
+    def posterior(self, x_given, T, N, mask=None, verbose=0):
 
         device = x_given.device
 
-        # Parse mask
+        # set Mask
         if mask is None:
-            # Original: prefix Y_{:T_0}
+            # wo Mask
             T_0 = x_given.size(0)
             M_set = set(range(T_0))
             obs_dict = {t: x_given[t] for t in range(T_0)}
         else:
-            # Masked: arbitrary M
+            # with Mask
             mask_arr = np.asarray(mask)
             M_idx = np.where(mask_arr)[0] if mask_arr.dtype == bool else mask_arr
             M_set = set(M_idx.tolist())
             obs_dict = {t: x_given[i] for i, t in enumerate(M_idx)}
-            T_0 = None  # not used in masked mode
+            T_0 = None
 
         with torch.no_grad():
             means_batch = torch.zeros(N, T, self.x_dim, device=device)
@@ -108,9 +114,8 @@ class VRNN_ts(VRNN):
 
             for t in range(T):
 
-                # Check if t is observed
                 if t in M_set:
-                    # Observed: use encoder q(z_t | x_t, h_{t-1})
+                    # Observed: q(z_t | x_t, h_{t-1})
                     x_t = obs_dict[t]
                     if x_t.dim() == 0:  # scalar
                         x_t = x_t.unsqueeze(0).unsqueeze(0).repeat(N, 1)  # (N, 1)
@@ -127,35 +132,36 @@ class VRNN_ts(VRNN):
 
                     z_t = self._reparameterized_sample(enc_mean_t, enc_std_t)
 
-                    # decoder p( x_t | z_t, h_t-1 ) = N(z_t, std_Y^2)
+                    # p( x_t | z_t, h_t-1 ) = N(z_t, (σ_Y)^2)
                     x_mean = z_t  # (N, x_dim)
                     x_std = torch.ones_like(x_mean) * torch.exp(self.log_std_y)
                     x_sample = self._reparameterized_sample(x_mean, x_std)
 
                 else:
-                    # Missing: use prior p(z_t | h_{t-1})
+                    # Missing: p(z_t | h_{t-1})
                     prior_t = self.prior(h_batch[-1])
                     prior_mean_t = self.prior_mean(prior_t)
                     prior_std_t = self.prior_std(prior_t)
 
                     z_t = self._reparameterized_sample(prior_mean_t, prior_std_t)
 
-                    # decoder p( x_t | z_t, h_t-1 ) = N(z_t, std_Y^2)
+                    # p( x_t | z_t, h_t-1 ) = N(z_t, (σ_Y)^2)
                     x_mean = z_t
                     x_std = torch.ones_like(x_mean) * torch.exp(self.log_std_y)
                     x_sample = self._reparameterized_sample(x_mean, x_std)
 
                     phi_x_t = self.phi_x(x_sample)
 
-                    enc_mean_t = prior_mean_t  # for storage
+                    enc_mean_t = prior_mean_t
                     enc_std_t = prior_std_t
 
-                # reccurence h_t = f(h_t-1, z_t, x_t)
+                # h_t = f(h_t-1, z_t, x_t)
                 phi_z_t = self.phi_z(z_t)
                 h_combined = torch.cat([phi_x_t, phi_z_t], 1)
                 _, h_batch = self.rnn(h_combined.unsqueeze(0), h_batch)
 
-                # Store
+
+                # Save
                 samples_batch[:, t] = x_sample
                 means_batch[:, t] = x_mean
                 stds_batch[:, t] = x_std
@@ -164,8 +170,7 @@ class VRNN_ts(VRNN):
                 means_z_batch[:, t] = enc_mean_t
                 stds_z_batch[:, t] = enc_std_t
 
-
-            # Convert to np
+            # Convert
             means_np = means_batch.cpu().numpy()  # (N, T, D)
             stds_np = stds_batch.cpu().numpy()
             y_samples = samples_batch.cpu().numpy()
@@ -196,25 +201,16 @@ class VRNN_ts(VRNN):
 
 
 
-    def posterior_y(self, x_given, T, N, verbose=2):
-        return self.posterior_batch(x_given, T, N, verbose)
-
-    def posterior(self, x_given, T, N, mask=None, verbose=2):
-        return self.posterior_batch(x_given, T, N, mask, verbose)
-
-    def sample_z_t(self, x_obs, target_t, mask=None, n_samples=1):
-        if target_t < 0:
-            raise ValueError(f"target_t={target_t} must be non-negative")
+    def sample_z_t(self, x_obs, t_now, mask=None, n_samples=1):
 
         device = next(self.parameters()).device
 
-        if x_obs is None:
-            x_obs = torch.empty(0, self.x_dim, device=device)
+        if x_obs is None:   x_obs = torch.empty(0, self.x_dim, device=device)
         else:
             x_obs = x_obs.to(device)
-            if x_obs.dim() == 1:
-                x_obs = x_obs.unsqueeze(0)
+            if x_obs.dim() == 1:    x_obs = x_obs.unsqueeze(0)
 
+        # set Mask
         if mask is None:
             mask_arr = list(range(x_obs.size(0)))
         else:
@@ -223,38 +219,48 @@ class VRNN_ts(VRNN):
         obs_dict = {int(t): x_obs[i] for i, t in enumerate(mask_arr)}
         mask_set = set(mask_arr)
 
+        # h_0 = 0
         h = torch.zeros(self.n_layers, n_samples, self.h_dim, device=device)
 
-        for t in range(target_t + 1):
+        for t in range(t_now + 1):
+
             if t in mask_set:
+                # Observed: q(z_t | x_t, h_{t-1})
                 x_t = obs_dict[t]
                 if x_t.dim() == 0:
                     x_t = x_t.view(1, 1)
                 elif x_t.dim() == 1:
                     x_t = x_t.unsqueeze(0)
                 x_rep = x_t.repeat(n_samples, 1)
+
                 phi_x_t = self.phi_x(x_rep)
                 enc_t = self.enc(torch.cat([phi_x_t, h[-1]], 1))
                 enc_mean_t = self.enc_mean(enc_t)
                 enc_std_t = self.enc_std(enc_t)
+
                 z_t = self._reparameterized_sample(enc_mean_t, enc_std_t)
+
             else:
+                # Missing: p(z_t | h_{t-1})
                 prior_t = self.prior(h[-1])
                 prior_mean_t = self.prior_mean(prior_t)
                 prior_std_t = self.prior_std(prior_t)
+
                 z_t = self._reparameterized_sample(prior_mean_t, prior_std_t)
+
+                # p( x_t | z_t, h_t-1 ) = N(z_t, (σ_Y)^2)
                 x_mean = z_t
                 x_std = torch.ones_like(x_mean) * torch.exp(self.log_std_y)
                 x_rep = self._reparameterized_sample(x_mean, x_std)
+
                 phi_x_t = self.phi_x(x_rep)
 
+            # h_t = f(h_t-1, z_t, x_t)
             phi_z_t = self.phi_z(z_t)
             _, h = self.rnn(torch.cat([phi_x_t, phi_z_t], 1).unsqueeze(0), h)
 
-            if t == target_t:
-                return z_t.detach().cpu()
 
-        raise RuntimeError("Reached end of sequence without sampling target time")
+            if t == t_now:  return z_t.detach().cpu()
 
     def _entropy_gauss(self, std):
         return 0.5 * torch.log(2 * math.pi * math.e * std.pow(2)).sum()
