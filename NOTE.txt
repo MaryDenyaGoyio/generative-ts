@@ -7,11 +7,21 @@
 ∇ ∫
 ∑ ∏
 
-θ μ σ λ
+θ μ σ λ α β Δ τ ν φ
 ℝ ℕ
 
 → ← ↑ ↓ ↔
 
+∪ ∩ ∈ ≠
+
+‾_
+
+
+ᵃ ᵇ ᶜ ᵈ ᵉ ᶠ ᵍ ʰ ⁱ ʲ ᵏ ˡ ᵐ ⁿ ᵒ ᵖ 𐞥 ʳ ˢ ᵗ ᵘ ᵛ ʷ ˣ ʸ ᶻ
+ᴀ ʙ ᴄ ᴅ ᴇ ꜰ ɢ ʜ ɪ ᴊ ᴋ ʟ ᴍ ɴ ᴏ ᴘ ꞯ ʀ s ᴛ ᴜ ᴠ ᴡ x ʏ ᴢ
+𝔸 𝔹 ℂ 𝔻 𝔼 𝔽 𝔾 ℍ 𝕀 𝕁 𝕂 𝕃 𝕄 ℕ 𝕆 ℙ ℚ ℝ 𝕊 𝕋 𝕌 𝕍 𝔻 𝕏 𝕐 ℤ
+𝒜 ℬ 𝒞 𝒟 ℰ ℱ 𝒢 ℋ ℐ 𝒥 𝒦 ℒ ℳ 𝒩 𝒪 𝒫 𝒬 ℛ 𝒮 𝒯 𝒰 𝒱 𝒲 𝒳 𝒴 𝒵
+𝔄 𝔅 ℭ 𝔇 𝔈 𝔉 𝔊 ℌ ℑ 𝔍 𝔎 𝔏 𝔐 𝔑 𝔒 𝔓 𝔔 ℜ 𝔖 𝔗 𝔘 𝔙 𝔚 𝔛 𝔜 ℨ
 
 satisficing 하듯이 -> latent 알아도 lmbd 커지면 학습이 쉽다 true latent와의 괴리가 오히려 이득을 준다
 
@@ -24,16 +34,13 @@ loss + ent -> theta hat
 true theta hat
 
 
-훨씬 더 자세한 모니터링
 
-251113
-• 원본 GPPVAE는 다음 순서로 사전학습된 VAE를 로드합니다.
 
-  1. train_vae.py로 FaceVAE를 먼저 학습하고, vae.cfg.p와 weights/weights.00000.pt 등을 저장합니다.
-  2. train_gppvae.py 실행 시 --vae_cfg와 --vae_weights 옵션을 받아 위 파일들을 로드합니다. 기본 경로는 ../out/vae/…로 설정되어 있고,
-     옵션을 통해 다른 체크포인트를 지정할 수 있습니다.
-  3. vae = FaceVAE(**vae_cfg) 후, vae.load_state_dict(torch.load(opt.vae_weights))로 사전학습 가중치를 적용한 다음, GP와 함께 joint
-     training을 시작합니다.
 
-  즉, 원본 코드는 사전학습된 VAE를 반드시 로드하도록 옵션/경로를 제공하고 있습니다. 지금 우리 구현에는 그 경로를 읽어오는 로직이 없
-  으니, 동일 동작을 하려면 config나 인자에 weight path를 추가하고 로더를 붙여야 합니다.
+훨씬 더 자세한 모니터링 (gppvae 얘기)
+
+
+
+plot의 시간이다.
+
+

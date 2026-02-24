@@ -1,6 +1,6 @@
 {
   "model_type": "VRNN",
-  "dataset_path": "generative_ts/dataset/ar1_samples_T300_phi0.99_sigma0.1_stdY1.0",
+  "dataset_path": "generative_ts/dataset/ar_data/ar1_T300_\u03c60.99_\u03c30.1_\u03c3Y1.0",
   "model": {
     "x_dim": 1,
     "z_dim": 1,

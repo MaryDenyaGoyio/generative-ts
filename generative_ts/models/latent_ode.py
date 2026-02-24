@@ -311,6 +311,9 @@ class LatentODE_ts(LatentODE, Model):
                 'mean_samples': mean_samples,
                 'var_samples': var_samples,
                 'x_samples': samples_np,
+                'mu_samples': means_np,
+                'mu_std': means_np.std(axis=0, ddof=0),
+                'x_sigma': stds_np.mean(axis=0),
                 'recon_mean': recon_mean,
                 'recon_std': recon_std,
                 'recon_samples': recon_samples
@@ -357,6 +360,9 @@ class LatentODE_ts(LatentODE, Model):
             'mean_samples': mean_samples,
             'var_samples': var_samples,
             'x_samples': samples,
+            'mu_samples': means,
+            'mu_std': means.std(axis=0, ddof=0),
+            'x_sigma': stds.mean(axis=0),
             'recon_mean': recon_mean,
             'recon_std': recon_std,
             'recon_samples': recon_samples
@@ -377,7 +383,12 @@ class LatentODE_ts(LatentODE, Model):
         """
         Latent posterior with mask support
         """
-        return self.posterior_y(x_given, T, N, verbose)
+        post = self.posterior_y(x_given, T, N, verbose)
+        try:
+            post.update(self.posterior_latent(x_given, T, N, verbose))
+        except Exception:
+            pass
+        return post
 
     def posterior_latent(self, x_given, T, N, verbose=2):
         """

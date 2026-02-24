@@ -267,6 +267,9 @@ class LS4_ts(VAE_ls4, Model):
                 'mean_samples': mean_samples,
                 'var_samples': var_samples,
                 'x_samples': x_samples_batch,
+                'mu_samples': x_mean_batch,
+                'mu_std': x_mean_batch.std(axis=0, ddof=0),
+                'x_sigma': x_std_batch.mean(axis=0),
                 'recon_samples': []
             }
 
@@ -295,13 +298,13 @@ class LS4_ts(VAE_ls4, Model):
                 samples.append(sample_traj)  # (T, D)
 
 
-            # Convert to arrays and compute statistics
-            means = np.stack(means)      # (N, T, D)
-            stds = np.stack(stds)        # (N, T, D)
-            samples = np.stack(samples)  # (N, T, D)
+        # Convert to arrays and compute statistics
+        means = np.stack(means)      # (N, T, D)
+        stds = np.stack(stds)        # (N, T, D)
+        samples = np.stack(samples)  # (N, T, D)
 
-            # Bayesian uncertainty decomposition for full sequence
-            mean_samples = means.mean(axis=0)                    # (T, D)
+        # Bayesian uncertainty decomposition for full sequence
+        mean_samples = means.mean(axis=0)                    # (T, D)
             var_alea = (stds ** 2).mean(axis=0)                  # aleatoric
             var_epis = means.var(axis=0)                         # epistemic
             var_samples = np.sqrt(var_alea + var_epis)           # (T, D)
@@ -310,6 +313,9 @@ class LS4_ts(VAE_ls4, Model):
                 'mean_samples': mean_samples,
                 'var_samples': var_samples,
                 'x_samples': samples,
+                'mu_samples': means,
+                'mu_std': means.std(axis=0, ddof=0),
+                'x_sigma': stds.mean(axis=0),
                 'recon_samples': recon_samples
             }
 
@@ -328,7 +334,12 @@ class LS4_ts(VAE_ls4, Model):
         """
         Latent posterior with mask support
         """
-        return self.posterior_y(x_given, T, N, verbose)
+        post = self.posterior_y(x_given, T, N, verbose)
+        try:
+            post.update(self.posterior_latent(x_given, T, N, verbose))
+        except Exception:
+            pass
+        return post
 
     def posterior_latent(self, x_given, T, N, verbose=2):
         """

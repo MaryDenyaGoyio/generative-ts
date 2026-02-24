@@ -3,3 +3,4 @@ AGENTS.md
 GEMINI.md
 .claude/
 repos/
+generative_ts/saves/**/ts/plots/

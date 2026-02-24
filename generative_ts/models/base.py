@@ -38,6 +38,9 @@ class Model(ABC):
                 'x_samples': (N, T, D) posterior samples
                 'mean_samples': (T, D) posterior mean E[Y_t | Y_M]
                 'var_samples': (T, D) posterior std sqrt(Var[Y_t | Y_M])
+                'x_sigma': (T, D) observation noise std (optional)
+                'mu_samples': (N, T, D) decoder mean samples (optional)
+                'mu_std': (T, D) decoder mean std (optional)
                 'z_samples': (N, T, D_z) latent samples (optional)
                 'z_mean': (T, D_z) latent mean (optional)
                 'z_std': (T, D_z) latent std (optional)

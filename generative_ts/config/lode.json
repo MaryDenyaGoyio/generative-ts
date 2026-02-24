@@ -1,6 +1,6 @@
 {
   "model_type": "LatentODE",
-  "dataset_path": "generative_ts/dataset/gp_samples_T300_tau10_v10_stdY0.01_sigmaf1_fixed",
+  "dataset_path": "/home/marydenya/Downloads/generative-ts/generative_ts/dataset/gp_data/gp_T300_\u03c410_\u03bd10_\u03c3^2Y0.01",
   "model": {
     "latent_dim": 1,
     "rec_dims": 20,

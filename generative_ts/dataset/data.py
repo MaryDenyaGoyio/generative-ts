@@ -12,8 +12,16 @@ from typing import Tuple, Dict
 class GP():
 
     def __init__(self, **kwargs):
-        prms = ["T", "std_Y", "v", "tau", "sigma_f"]
-        self.T, self.std_Y, self.v, self.tau, self.sigma_f = [kwargs[prm] for prm in prms]
+        self.T = kwargs["T"]
+        self.v = kwargs["v"]
+        self.tau = kwargs["tau"]
+        self.sigma_f = kwargs["sigma_f"]
+        sigma2_Y = kwargs.get("sigma2_Y")
+        if sigma2_Y is None:
+            std_y = kwargs.get("std_Y", 1.0)
+            sigma2_Y = float(std_y) ** 2
+        self.sigma2_Y = float(sigma2_Y)
+        self.std_Y = float(np.sqrt(self.sigma2_Y))
         self._grid = np.arange(self.T).reshape(-1, 1)
         self._gpr = GaussianProcessRegressor(kernel=C(self.sigma_f**2) * RBF(length_scale=self.tau), alpha=1e-10)
     
@@ -53,8 +61,15 @@ class AR1():
     """
 
     def __init__(self, **kwargs):
-        prms = ["T", "std_Y", "phi", "sigma"]
-        self.T, self.std_Y, self.phi, self.sigma = [kwargs[prm] for prm in prms]
+        self.T = kwargs["T"]
+        self.phi = kwargs["phi"]
+        self.sigma = kwargs["sigma"]
+        sigma2_Y = kwargs.get("sigma2_Y")
+        if sigma2_Y is None:
+            std_y = kwargs.get("std_Y", 1.0)
+            sigma2_Y = float(std_y) ** 2
+        self.sigma2_Y = float(sigma2_Y)
+        self.std_Y = float(np.sqrt(self.sigma2_Y))
         
     def data(self, n_samples: int = 1) -> Tuple[np.ndarray, np.ndarray, Dict[str, np.ndarray]]:
 
@@ -94,12 +109,23 @@ def generate_dataset(config_path, n_samples=10000, save_dir=None, process='gp'):
     data_config = config['data']
 
     # set dir
+    def _fmt_val(v: float) -> str:
+        return str(int(v)) if float(v).is_integer() else f"{v:g}"
+
     if process.lower() == 'gp':
         generator = GP(**data_config)
-        config_str = f"T{data_config['T']}_tau{data_config['tau']}_v{data_config['v']}_stdY{data_config['std_Y']}_sigmaf{data_config['sigma_f']}_fixed"
+        sigma2 = data_config.get("sigma2_Y")
+        if sigma2 is None:
+            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
+        nu2 = float(data_config['v']) ** 2
+        config_str = f"T{_fmt_val(data_config['T'])}_τ{_fmt_val(data_config['tau'])}_ν²{_fmt_val(nu2)}_σ²ʏ{_fmt_val(sigma2)}"
     elif process.lower() == 'ar1':
         generator = AR1(**data_config)
-        config_str = f"T{data_config['T']}_phi{data_config['phi']}_sigma{data_config['sigma']}_stdY{data_config['std_Y']}"
+        sigma2 = data_config.get("sigma2_Y")
+        if sigma2 is None:
+            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
+        sigma2_state = float(data_config['sigma']) ** 2
+        config_str = f"T{_fmt_val(data_config['T'])}_φ{_fmt_val(data_config['phi'])}_σ²{_fmt_val(sigma2_state)}_σ²ʏ{_fmt_val(sigma2)}"
     else:
         raise ValueError(f"Unsupported process: {process}")
     

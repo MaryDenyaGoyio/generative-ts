@@ -2,6 +2,7 @@
 import json
 import torch
 import yaml
+import numpy as np
 from pathlib import Path
 
 def load_model_from_checkpoint(checkpoint_path):
@@ -33,7 +34,7 @@ def load_model_from_checkpoint(checkpoint_path):
             h_dim=model_config.get('h_dim', 10),
             n_layers=model_config.get('n_layers', 1),
             lmbd=model_config.get('lmbd', 0),
-            std_Y=model_config.get('std_Y', 0.01)
+            std_Y=float(np.sqrt(float(model_config['sigma2_Y']))) if 'sigma2_Y' in model_config else model_config.get('std_Y', 0.01)
         )
         model_path = checkpoint_path / "model_VRNN.pth"
 
@@ -44,7 +45,7 @@ def load_model_from_checkpoint(checkpoint_path):
             x_dim=1,
             z_dim=model_config.get('z_dim', 4),
             h_dim=model_config.get('h_dim', 25),
-            std_Y=config['data'].get('std_Y', 0.01)
+            std_Y=float(np.sqrt(float(config['data']['sigma2_Y']))) if 'data' in config and 'sigma2_Y' in config['data'] else config['data'].get('std_Y', 0.01)
         )
         model_path = checkpoint_path / "model_LatentODE.pth"
     
@@ -52,8 +53,40 @@ def load_model_from_checkpoint(checkpoint_path):
         from generative_ts.models.gppvae import GPPVAE_ts
         model = GPPVAE_ts(config['model'])
         model_path = checkpoint_path / "model_GPPVAE.pth"
+    elif model_type in {"GPP_VAE", "GPP-VAE"}:
+        from generative_ts.models.gpp_vae import GPP_VAE_ts
+        model = GPP_VAE_ts(config['model'])
+        model_path = checkpoint_path / "model_GPP_VAE.pth"
+    elif model_type == "GP":
+        from generative_ts.dataset.gp import GP_ts
+        dataset_path = config.get("dataset_path")
+        cfg_path = Path(dataset_path) / "config.json" if dataset_path else None
+        if cfg_path is None or not cfg_path.exists():
+            raise FileNotFoundError(f"GP dataset config not found: {dataset_path}")
+        data_cfg = json.loads(cfg_path.read_text())
+        # override with trained hyperparams if available
+        final_path = checkpoint_path / "gp_hyper_final.json"
+        if final_path.exists():
+            final_cfg = json.loads(final_path.read_text())
+            data_cfg = dict(data_cfg)
+            data_cfg["tau"] = float(final_cfg.get("tau", data_cfg.get("tau", 1.0)))
+            data_cfg["v"] = float(final_cfg.get("v", data_cfg.get("v", 1.0)))
+            sigma_y = float(final_cfg.get("sigma_y", np.sqrt(float(data_cfg.get("sigma2_Y", 1.0)))))
+            data_cfg["sigma2_Y"] = sigma_y ** 2
+        model = GP_ts(config_dict={"data": data_cfg} if "data" not in data_cfg else data_cfg)
+        model_path = None
 
-    model = model.to(device)
+    if hasattr(model, "to"):
+        model = model.to(device)
+    if model_path is None or not model_path.exists():
+        return {
+            "model": model,
+            "config": config,
+            "epoch": 0,
+            "history": {},
+            "all_losses": {},
+            "optimizer_state_dict": None
+        }
     checkpoint_data = torch.load(model_path, map_location=device, weights_only=False)
 
     if isinstance(checkpoint_data, dict) and 'model_state_dict' in checkpoint_data:
@@ -65,12 +98,12 @@ def load_model_from_checkpoint(checkpoint_path):
             print(f"Unexpected keys in checkpoint: {unexpected_keys}")
 
         epoch = checkpoint_data.get('epoch', 0)
-        all_losses = checkpoint_data.get('all_losses', {})
+        history = checkpoint_data.get('history', checkpoint_data.get('all_losses', {}))
         optimizer_state_dict = checkpoint_data.get('optimizer_state_dict', None)
     else:
         model.load_state_dict(checkpoint_data, strict=False)
         epoch = 0
-        all_losses = {}
+        history = {}
         optimizer_state_dict = None
 
     # Return a dictionary for clarity and future extension
@@ -78,15 +111,17 @@ def load_model_from_checkpoint(checkpoint_path):
         "model": model,
         "config": config,
         "epoch": epoch,
-        "all_losses": all_losses,
+        "history": history,
+        "all_losses": history,
         "optimizer_state_dict": optimizer_state_dict
     }
     return resume_data
 
-def save_minimal_checkpoint(model, epoch, all_losses, save_path, model_type):
+def save_minimal_checkpoint(model, epoch, history, save_path, model_type):
     """Save minimal checkpoint"""
     torch.save({
         'model_state_dict': model.state_dict(),
         'epoch': epoch,
-        'all_losses': all_losses
+        'history': history,
+        'all_losses': history
     }, Path(save_path) / f"model_{model_type}.pth")

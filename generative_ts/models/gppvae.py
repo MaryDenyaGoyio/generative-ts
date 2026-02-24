@@ -32,6 +32,7 @@ for path in (PYSRC_DIR, FACEPLACE_DIR):
         path_str = str(path)
         if path_str not in sys.path:
             sys.path.append(path_str)
+
 from faceplace.gp import GP
 from faceplace.data_parser import FaceDataset
 
@@ -88,12 +89,11 @@ class GP_ts(GP):
     def __init__(self, *args, noise_epsilon: float = 1e-2, **kwargs):
         super().__init__(*args, **kwargs)
         self.noise_epsilon = float(noise_epsilon)
-        self.lvs.requires_grad_(False)
-
-    def get_vs(self) -> torch.Tensor:
-        device = self.lvs.device
-        dtype = self.lvs.dtype
-        return torch.tensor([1.0, self.noise_epsilon], device=device, dtype=dtype)
+        with torch.no_grad():
+            weights = torch.ones_like(self.lvs)
+            if weights.numel() > 0:
+                weights[-1] = max(self.noise_epsilon, 1e-6)
+                self.lvs.copy_(weights.log())
 
 
 # ---------------- 1) custom FaceVAE ----------------  
@@ -234,7 +234,6 @@ class Vmodel_ts(nn.Module):
         self,
         length_scale: float,
         sigma_f: float,
-        alpha: float,
         v: float,
         T: int,
     ) -> None:
@@ -242,7 +241,8 @@ class Vmodel_ts(nn.Module):
         self.T = T
         self.raw_length_scale = nn.Parameter(torch.log(torch.tensor(float(length_scale))))
         self.raw_sigma_f = nn.Parameter(torch.log(torch.tensor(float(sigma_f))))
-        self.raw_alpha = nn.Parameter(torch.log(torch.tensor(float(alpha + 1e-6))))
+        # freeze sigma_f after init
+        self.raw_sigma_f.requires_grad_(False)
         self.raw_v = nn.Parameter(torch.log(torch.tensor(float(v))))
         tp = torch.arange(T, dtype=torch.float32)
         self.register_buffer("time_points", tp)
@@ -258,10 +258,7 @@ class Vmodel_ts(nn.Module):
         return kernel
 
     def kernel_with_alpha(self) -> torch.Tensor:
-        kernel = self._kernel()
-        alpha = torch.exp(self.raw_alpha)
-        eye = torch.eye(self.T, device=kernel.device, dtype=kernel.dtype)
-        return kernel + alpha * eye
+        return self._kernel()
 
     def forward(self, d: torch.Tensor, w: torch.Tensor = None) -> torch.Tensor:
         kernel = self.kernel_with_alpha()
@@ -321,9 +318,10 @@ class GPPVAE_ts(Model, nn.Module):
 
                 ls = torch.exp(self.vm.raw_length_scale).item()
                 sf = torch.exp(self.vm.raw_sigma_f).item()
-                alpha = torch.exp(self.vm.raw_alpha).item()
                 vv = torch.exp(self.vm.raw_v).item()
-                print(f"kernel ls {ls:.4f} sigma_f {sf:.4f} alpha {alpha:.4f} v {vv:.4f}")
+                vs = self.gp.get_vs().detach().cpu().tolist()
+                alpha = vs[-1] if vs else 0.0
+                print(f"kernel ls {ls:.4f} sigma_f {sf:.4f} v {vv:.4f} alpha {alpha:.6f}")
 
         eps = torch.randn_like(Zs)
         Z = Zm + eps * Zs
@@ -367,7 +365,6 @@ class GPPVAE_ts(Model, nn.Module):
         gp_params = {
             "length_scale": float(torch.exp(self.vm.raw_length_scale).detach().cpu().item()),
             "sigma_f": float(torch.exp(self.vm.raw_sigma_f).detach().cpu().item()),
-            "alpha": float(torch.exp(self.vm.raw_alpha).detach().cpu().item()),
             "v": float(torch.exp(self.vm.raw_v).detach().cpu().item()),
         }
         gp_vs = self.gp.get_vs().detach().cpu().tolist()
@@ -413,11 +410,8 @@ class GPPVAE_ts(Model, nn.Module):
         kernel = self.vm._kernel()
         if kernel.size(0) != T: raise ValueError(f"Kernel length {kernel.size(0)} != requested T {T}")
 
-        jitter = self.posterior_jitter
         eye_T = torch.eye(T, device=device, dtype=kernel.dtype)
-        alpha_val = getattr(self.vm, "alpha", None)
-        alpha_term = alpha_val.to(device=device, dtype=kernel.dtype) if alpha_val is not None else torch.tensor(0.0, device=device, dtype=kernel.dtype)
-        base_kernel = kernel + alpha_term * eye_T
+        base_kernel = kernel
 
         if obs_idx.numel() == 0:
             theta_mean = torch.zeros(T, self.theta_dim, device=device, dtype=kernel.dtype)
@@ -429,7 +423,7 @@ class GPPVAE_ts(Model, nn.Module):
 
             # 2. p(θ_1:T | θ_obs)
             eye_obs = torch.eye(obs_idx.numel(), device=device, dtype=kernel.dtype)
-            K_MM = kernel.index_select(0, obs_idx).index_select(1, obs_idx) + alpha_term * eye_obs
+            K_MM = kernel.index_select(0, obs_idx).index_select(1, obs_idx)
             K_TM = kernel.index_select(1, obs_idx)
             theta_mean_list = []
             theta_cov_list = []
@@ -470,9 +464,12 @@ class GPPVAE_ts(Model, nn.Module):
         theta_std = torch.sqrt(torch.clamp(diag, min=1e-9))
 
         return {
-            "z_samples": mu_samples.cpu().numpy(),
-            "z_mean": mu_mean.cpu().numpy(),
-            "z_std": mu_std.cpu().numpy(),
+            "z_samples": theta_samples.cpu().numpy(),
+            "z_mean": theta_mean.cpu().numpy(),
+            "z_std": theta_std.cpu().numpy(),
+            "mu_samples": mu_samples.cpu().numpy(),
+            "mu_std": mu_std.cpu().numpy(),
+            "x_sigma": sigma.expand(T, self.x_dim).cpu().numpy(),
             "x_samples": y_samples.cpu().numpy(),
             "mean_samples": mu_mean.cpu().numpy(),
             "var_samples": total_std.cpu().numpy()

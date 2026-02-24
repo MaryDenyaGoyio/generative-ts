@@ -193,6 +193,9 @@ class VRNN_ts(VRNN, Model):
                 'mean_samples': mean_y_samples,
                 'var_samples': var_y_samples,
                 'x_samples': y_samples,
+                'mu_samples': means_np,
+                'mu_std': means_np.std(axis=0, ddof=0),
+                'x_sigma': stds_np.mean(axis=0),
 
                 'z_mean': mean_z_samples,
                 'z_std': var_z_samples,

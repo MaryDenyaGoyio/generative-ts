@@ -20,7 +20,13 @@ class AR1_ts(Model):
         else:   raise ValueError("No config")
 
         cfg = config['data']
-        self.T, self.phi, self.sigma, self.std_Y = cfg['T'], cfg['phi'], cfg['sigma'], cfg['std_Y']
+        self.T, self.phi, self.sigma = cfg['T'], cfg['phi'], cfg['sigma']
+        sigma2_Y = cfg.get('sigma2_Y')
+        if sigma2_Y is None:
+            std_y = cfg.get('std_Y', 1.0)
+            sigma2_Y = float(std_y) ** 2
+        self.sigma2_Y = float(sigma2_Y)
+        self.std_Y = float(np.sqrt(self.sigma2_Y))
         self.Sigma_0 = self.sigma**2 / (1 - self.phi**2)
         self.typ = 'data'
 
@@ -50,7 +56,7 @@ class AR1_ts(Model):
         for t in range(T):
             if t in M_set:
                 # with observation: update
-                S = P_pred + self.std_Y**2
+                S = P_pred + self.sigma2_Y
                 K = P_pred / S
                 v = y_dict[t] - m_pred
 
@@ -142,6 +148,8 @@ class AR1_ts(Model):
         ridge = 1e-8 * np.eye(T)
         Cov_theta_stable = Cov_theta + ridge
         theta_samples = np.random.multivariate_normal(mu_theta, Cov_theta_stable, N)
+        mu_samples = theta_samples
+        mu_std = mu_samples.std(axis=0, ddof=0)
 
         # Sample y ~ N(θ, (σ_Y)^2)
         y_samples = np.random.normal(theta_samples, self.std_Y, theta_samples.shape)
@@ -150,6 +158,9 @@ class AR1_ts(Model):
             'z_samples': theta_samples,
             'z_mean': mu_theta,
             'z_std': np.sqrt(np.diag(Cov_theta)),
+            'mu_samples': mu_samples,
+            'mu_std': mu_std,
+            'x_sigma': np.full((T, 1), self.std_Y),
             'x_samples': y_samples[:, :, None],
             'mean_samples': mu_theta.reshape(-1, 1),
             'var_samples': np.diag(Cov_theta).reshape(-1, 1),
@@ -157,9 +168,6 @@ class AR1_ts(Model):
     
     
     def sample_z_t(self, y_obs, t_now, mask=None, n_samples=1):
-        """
-        Sample p(θ_t | y_M)
-        """
 
         # set Mask
         if mask is None:
@@ -178,7 +186,7 @@ class AR1_ts(Model):
 
         for t in range(t_now + 1):
             if t in y_dict:
-                S = P_pred + self.std_Y**2
+                S = P_pred + self.sigma2_Y
                 K = P_pred / S
 
                 m_filt = m_pred + K * (y_dict[t] - m_pred)
@@ -195,4 +203,4 @@ class AR1_ts(Model):
 
         mean, var = m_filt, P_filt
         samples = np.random.normal(mean, np.sqrt(var), n_samples)
-        return {'mean': mean, 'var': var, 'samples': samples}
+        return samples.reshape(-1, 1)
