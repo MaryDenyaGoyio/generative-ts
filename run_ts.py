@@ -193,7 +193,7 @@ def _select_runs(
     model: str | None = None,
     prompt_order: list[str] | None = None,
 ) -> tuple[str, list[Path]]:
-    saves_dir = project_root / "saves"
+    saves_dir = project_root / "generative_ts" / "artifacts" / "saves"
     models = sorted([d.name for d in saves_dir.iterdir() if d.is_dir() and not d.name.startswith("_")]) if saves_dir.exists() else []
     model = model or _pick("MODEL:", models)
     rows = _collect_model_runs(saves_dir=saves_dir, model=model, num_arms=args.num_arms, require_ts=require_ts)
@@ -304,7 +304,7 @@ def main() -> None:
     if args.config:
         run_path = Path(args.config)
         if not run_path.exists():
-            direct = project_root / "saves" / args.config
+            direct = project_root / "generative_ts" / "artifacts" / "saves" / args.config
             if direct.exists():
                 run_path = direct
             else:
@@ -358,7 +358,7 @@ def main() -> None:
 
     if plot_mode:
         plot_kind = _pick("plot type:", ["reg_hyp", "reg_hyp_hyp"])
-        saves_dir = project_root / "saves"
+        saves_dir = project_root / "generative_ts" / "artifacts" / "saves"
         models = sorted([d.name for d in saves_dir.iterdir() if d.is_dir() and not d.name.startswith("_")]) if saves_dir.exists() else []
         model = _pick("MODEL:", models)
         if plot_kind == "reg_hyp":
