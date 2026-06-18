@@ -82,7 +82,7 @@ class VRNN_ts(VRNN, Model):
 
 
 
-    def posterior(self, x_given, T, N, mask=None, verbose=0):
+    def posterior(self, x_given, T, N, mask=None, verbose=0, alpha=1.0):
 
         device = x_given.device
 
@@ -130,7 +130,8 @@ class VRNN_ts(VRNN, Model):
                     enc_mean_t = self.enc_mean(enc_t)
                     enc_std_t = self.enc_std(enc_t)
 
-                    z_t = self._reparameterized_sample(enc_mean_t, enc_std_t)
+                    enc_std_eff_t = enc_std_t * float(alpha)
+                    z_t = self._reparameterized_sample(enc_mean_t, enc_std_eff_t)
 
                     # p( x_t | z_t, h_t-1 ) = N(z_t, (σ_Y)^2)
                     x_mean = z_t  # (N, x_dim)
@@ -153,7 +154,7 @@ class VRNN_ts(VRNN, Model):
                     phi_x_t = self.phi_x(x_sample)
 
                     enc_mean_t = prior_mean_t
-                    enc_std_t = prior_std_t
+                    enc_std_eff_t = prior_std_t
 
                 # h_t = f(h_t-1, z_t, x_t)
                 phi_z_t = self.phi_z(z_t)
@@ -168,7 +169,7 @@ class VRNN_ts(VRNN, Model):
 
                 samples_z_batch[:, t] = z_t
                 means_z_batch[:, t] = enc_mean_t
-                stds_z_batch[:, t] = enc_std_t
+                stds_z_batch[:, t] = enc_std_eff_t
 
             # Convert
             means_np = means_batch.cpu().numpy()  # (N, T, D)
@@ -204,7 +205,7 @@ class VRNN_ts(VRNN, Model):
 
 
 
-    def sample_z_t(self, x_obs, t_now, mask=None, n_samples=1):
+    def sample_z_t(self, x_obs, t_now, mask=None, n_samples=1, alpha=1.0):
 
         device = next(self.parameters()).device
 
@@ -241,7 +242,8 @@ class VRNN_ts(VRNN, Model):
                 enc_mean_t = self.enc_mean(enc_t)
                 enc_std_t = self.enc_std(enc_t)
 
-                z_t = self._reparameterized_sample(enc_mean_t, enc_std_t)
+                mu_t, sigma_t = enc_mean_t, enc_std_t * float(alpha)
+                z_t = self._reparameterized_sample(mu_t, sigma_t)
 
             else:
                 # Missing: p(z_t | h_{t-1})
@@ -249,7 +251,8 @@ class VRNN_ts(VRNN, Model):
                 prior_mean_t = self.prior_mean(prior_t)
                 prior_std_t = self.prior_std(prior_t)
 
-                z_t = self._reparameterized_sample(prior_mean_t, prior_std_t)
+                mu_t, sigma_t = prior_mean_t, prior_std_t
+                z_t = self._reparameterized_sample(mu_t, sigma_t)
 
                 # p( x_t | z_t, h_t-1 ) = N(z_t, (σ_Y)^2)
                 x_mean = z_t
@@ -263,7 +266,12 @@ class VRNN_ts(VRNN, Model):
             _, h = self.rnn(torch.cat([phi_x_t, phi_z_t], 1).unsqueeze(0), h)
 
 
-            if t == t_now:  return z_t.detach().cpu()
+            if t == t_now:
+                return {
+                    "z": z_t.detach().cpu(),
+                    "mu": mu_t.detach().cpu(),
+                    "sigma": sigma_t.detach().cpu(),
+                }
 
     def _entropy_gauss(self, std):
         return 0.5 * torch.log(2 * math.pi * math.e * std.pow(2)).sum()
