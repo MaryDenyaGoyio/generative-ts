@@ -1,0 +1,41 @@
+{
+  "model_type": "GPVAE",
+  "dataset_path": "generative_ts/E_results/artifacts/saves/datasets/gp/gp_samples_T300_tau10_v10_stdY1.0_sigmaf1",
+  "model": {
+    "model": {
+      "latent_dim": 1,
+      "data_dim": 1,
+      "time_length": 300,
+      "encoder_sizes": [
+        10,
+        10
+      ],
+      "decoder_sizes": [
+        10,
+        10
+      ],
+      "encoder_type": "banded",
+      "decoder_type": "gaussian",
+      "window_size": 5,
+      "beta": 1.0,
+      "M": 1,
+      "K": 1,
+      "kernel": "rbf+v",
+      "v": 10.0,
+      "kernel_stability": 0.01,
+      "sigma": 1.0,
+      "length_scale": 10.0,
+      "kernel_scales": 1
+    },
+    "optim": {
+      "learning_rate": 0.001,
+      "grad_clip": 1000.0
+    }
+  },
+  "train": {
+    "num_sequences": 1024,
+    "batch_size": 128,
+    "n_epochs": 50,
+    "learning_rate": 0.001
+  }
+}

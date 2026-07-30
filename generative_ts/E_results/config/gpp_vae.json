@@ -1,0 +1,45 @@
+{
+  "model_type": "GPP_VAE",
+  "dataset_path": "generative_ts/E_results/artifacts/saves/datasets/gp/gp_samples_T300_tau10_v10_stdY1.0_sigmaf1",
+  "model": {
+    "vae": {
+      "x_dim": 1,
+      "theta_dim": 1,
+      "encoder_hidden_dims": [
+        5
+      ],
+      "decoder_hidden_dims": [
+        5
+      ],
+      "recon_std": 1.0,
+      "min_std": 0.1,
+      "decoder_identity": false,
+      "encoder_identity_init": false
+    },
+    "kernel": {
+      "length_scale": 1.0,
+      "sigma_f": 1.0,
+      "v": 1.0,
+      "v_lr": true,
+      "T": 300
+    },
+    "optim": {
+      "vae_lr": 0.01,
+      "kernel_lr": 0.03
+    },
+    "posterior_jitter": 1e-04,
+    "solve_mode": "direct",
+    "train_samples": 1,
+    "ent_lambda": 0,
+    "debug_kernel_trace": true,
+    "debug_stats": false,
+    "debug_every": 1,
+    "debug_kld_threshold": -1000000.0
+  },
+  "train": {
+    "num_sequences": 1000,
+    "batch_size": 100,
+    "n_epochs": 100,
+    "learning_rate": 0.001
+  }
+}

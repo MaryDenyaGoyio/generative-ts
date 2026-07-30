@@ -21,9 +21,9 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from generative_ts.analysis.plot.bandit import plot_regret_hyp, plot_regret_hyp_hyp
-from generative_ts.analysis.regret_decomposition.decomposition import run_reg_dec
-from generative_ts.experiments.synthetic.execution import ts_model as run_thompson_sampling
+from generative_ts.C_analysis.plot.bandit import plot_regret_hyp, plot_regret_hyp_hyp
+from generative_ts.C_analysis.regret_decomposition.decomposition import run_reg_dec
+from generative_ts.D_experiment.synthetic.execution import ts_model as run_thompson_sampling
 
 
 def parse_arguments() -> argparse.Namespace:

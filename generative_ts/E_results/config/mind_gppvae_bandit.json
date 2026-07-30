@@ -1,0 +1,50 @@
+{
+  "dataset": {
+    "train_zip": "generative_ts/E_results/artifacts/saves/datasets/real_world/mind/MINDdemo_train.zip",
+    "dev_zip": "generative_ts/E_results/artifacts/saves/datasets/real_world/mind/MINDdemo_dev.zip",
+    "utils_zip": "generative_ts/E_results/artifacts/saves/datasets/real_world/mind/MINDdemo_utils.zip",
+    "cache_dir": "generative_ts/E_results/artifacts/saves/datasets/real_world/mind/cache_demo",
+    "max_candidates": 10,
+    "max_history": 20,
+    "train_seq_len": 16,
+    "train_stride": 8,
+    "eval_seq_len": 16,
+    "eval_stride": 16,
+    "max_train_rounds": 1200,
+    "max_dev_rounds": 240,
+    "seed": 7
+  },
+  "model": {
+    "latent_dim": 8,
+    "context_dim": 64,
+    "site_hidden_dim": 64,
+    "reward_hidden_dim": 64,
+    "y_embed_dim": 4,
+    "dropout": 0.1,
+    "init_length_scale": 4.0,
+    "init_sigma_f": 1.0,
+    "kernel_type": "matern32",
+    "use_actual_time": true,
+    "num_kernels": 3,
+    "init_length_scales": "1.0,24.0,168.0",
+    "site_min_std": 0.05,
+    "posterior_jitter": 1e-5,
+    "prior_jitter": 1e-4
+  },
+  "train": {
+    "epochs": 6,
+    "batch_size": 8,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "grad_clip": 5.0,
+    "kl_weight": 1.0,
+    "chosen_action_nll_weight": 0.0,
+    "all_candidate_nll_weight": 1.0,
+    "candidate_set_nll_weight": 0.0,
+    "prior_entropy_weight": 0.0,
+    "num_workers": 0
+  },
+  "evaluation": {
+    "ts_rounds": 100
+  }
+}

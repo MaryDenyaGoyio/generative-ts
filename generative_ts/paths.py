@@ -2,13 +2,13 @@
 
 Path ownership follows the five package areas:
 
-- reusable probability code lives under ``modeling/``;
-- generic training and bandit execution contracts live under ``pipeline/``;
-- information, regret, and visualization diagnostics live under ``analysis/``;
+- reusable probability code lives under ``A_model/``;
+- generic training and bandit execution contracts live under ``B_pipeline/``;
+- information, regret, and visualization diagnostics live under ``C_analysis/``;
 - dataset-specific interpretation and runnable studies live under
-  ``experiments/``;
+  ``D_experiment/``;
 - configuration, generated outputs, tests, and upstream checkouts live under
-  ``infrastructure/``.
+  ``E_results/``.
 
 Importing this module never creates directories.  Callers that write an
 artifact remain responsible for creating the specific destination they use.
@@ -19,11 +19,11 @@ from pathlib import Path
 PACKAGE_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_ROOT.parent
 
-MODELING_ROOT = PACKAGE_ROOT / "modeling"
-PIPELINE_ROOT = PACKAGE_ROOT / "pipeline"
-ANALYSIS_ROOT = PACKAGE_ROOT / "analysis"
-EXPERIMENTS_ROOT = PACKAGE_ROOT / "experiments"
-INFRASTRUCTURE_ROOT = PACKAGE_ROOT / "infrastructure"
+MODELING_ROOT = PACKAGE_ROOT / "A_model"
+PIPELINE_ROOT = PACKAGE_ROOT / "B_pipeline"
+ANALYSIS_ROOT = PACKAGE_ROOT / "C_analysis"
+EXPERIMENTS_ROOT = PACKAGE_ROOT / "D_experiment"
+INFRASTRUCTURE_ROOT = PACKAGE_ROOT / "E_results"
 
 CONFIG_ROOT = INFRASTRUCTURE_ROOT / "config"
 ARTIFACTS_ROOT = INFRASTRUCTURE_ROOT / "artifacts"

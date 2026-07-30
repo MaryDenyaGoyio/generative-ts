@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import torch
 
-from generative_ts.experiments.synthetic.execution import ts_model as run_thompson_sampling
+from generative_ts.D_experiment.synthetic.execution import ts_model as run_thompson_sampling
 from generative_ts.paths import PLOTS_ROOT
 
 
