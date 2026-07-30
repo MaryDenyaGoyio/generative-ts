@@ -1002,7 +1002,7 @@ def main() -> None:
         if "OPENBLAS_NUM_THREADS" not in os.environ:
             os.environ["OPENBLAS_NUM_THREADS"] = os.environ["TORCH_NUM_THREADS"]
 
-    from generative_ts.pipeline.training.pretrain.run import train_model
+    from generative_ts.experiments.training import train_model
 
     if args.all or (not args.resume and not args.config):
         configs = prepare_parallel_runs(args.max_parallel)

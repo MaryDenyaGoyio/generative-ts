@@ -7,7 +7,7 @@ from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 
-from generative_ts.pipeline.training.pretrain.loops import train_gp
+from generative_ts.experiments.training import train_gp
 
 
 from generative_ts.paths import PROJECT_ROOT

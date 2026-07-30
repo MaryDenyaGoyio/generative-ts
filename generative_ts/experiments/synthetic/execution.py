@@ -311,6 +311,7 @@ def ts_model(
                         gpu_device=gpu_device,
                         strict_gpu=strict_gpu,
                         sample_kwargs=sample_kwargs,
+                        info_metrics_fn=one_arm_gaussian_info_metrics,
                     )
                     a_pi = np.asarray(out_b["a_pi"]).reshape(rep_this, B, -1)
                     a_star = np.asarray(out_b["a_star"]).reshape(rep_this, B, -1)
@@ -382,6 +383,7 @@ def ts_model(
                     gpu_device=gpu_device,
                     strict_gpu=strict_gpu,
                     sample_kwargs=sample_kwargs,
+                    info_metrics_fn=one_arm_gaussian_info_metrics,
                 )
                 for j, idx in enumerate(idx_batch):
                     result_by_idx[int(idx)] = {
@@ -419,6 +421,7 @@ def ts_model(
                     gpu_device=gpu_device,
                     strict_gpu=strict_gpu,
                     sample_kwargs=sample_kwargs,
+                    info_metrics_fn=one_arm_gaussian_info_metrics,
                 )
                 rep_a.append(out["a_pi"])
                 rep_star.append(out["a_star"])

@@ -15,7 +15,7 @@ import torch
 from generative_ts.paths import PROJECT_ROOT
 
 from generative_ts.experiments.synthetic.execution import ts_model
-from generative_ts.pipeline.training.pretrain.run import train_model
+from generative_ts.experiments.training import train_model
 
 
 LOG_ROOT = ARTIFACT_LOGS_ROOT

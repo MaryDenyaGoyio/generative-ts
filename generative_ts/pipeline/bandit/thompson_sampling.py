@@ -3,6 +3,8 @@ from __future__ import annotations
 import inspect
 import math
 import warnings
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import numpy as np
 import torch
@@ -12,9 +14,26 @@ from generative_ts.modeling.models.gp import GP_add_ts
 from generative_ts.modeling.models.gp import GP_rq_ts
 from generative_ts.modeling.models.gpp_vae import GPP_VAE_ts
 from generative_ts.modeling.models.vrnn import VRNN_ts
-from generative_ts.analysis.information_theoretic.gaussian import one_arm_gaussian_info_metrics
 
 from .tasks import BanditBatch
+
+
+InformationMetricsFn = Callable[..., Mapping[str, Any]]
+
+
+def _compute_information_metrics(
+    info_metrics_fn: InformationMetricsFn | None,
+    **posterior,
+) -> dict[str, np.ndarray]:
+    if info_metrics_fn is None:
+        return {}
+    metrics = info_metrics_fn(**posterior)
+    if not isinstance(metrics, Mapping):
+        raise TypeError("info_metrics_fn must return a mapping")
+    return {
+        str(key): np.asarray(value, dtype=np.float32)
+        for key, value in metrics.items()
+    }
 
 
 def _to_np(x):
@@ -111,6 +130,7 @@ def _thompson_sampling_gp_gpu(
     n_samples: int = 1,
     fixed_arm_value: float | None = None,
     gpu_device: str = "cuda:0",
+    info_metrics_fn: InformationMetricsFn | None = None,
 ):
     rewards_arr = np.asarray(rewards_np, dtype=np.float32)
     latent_arr = np.asarray(latent_np, dtype=np.float32)
@@ -212,15 +232,13 @@ def _thompson_sampling_gp_gpu(
     }
     if K == 1:
         out.update(
-            {
-                k: np.asarray(v, dtype=np.float32)
-                for k, v in one_arm_gaussian_info_metrics(
-                    mu=out["mu_sample"][:, :, 0, 0],
-                    std=out["std_sample"][:, :, 0, 0],
-                    sigma2_y=float(model.sigma2_Y),
-                    c=c_np[:, None],
-                ).items()
-            }
+            _compute_information_metrics(
+                info_metrics_fn,
+                mu=out["mu_sample"][:, :, 0, 0],
+                std=out["std_sample"][:, :, 0, 0],
+                sigma2_y=float(model.sigma2_Y),
+                c=c_np[:, None],
+            )
         )
     if batched:
         return out
@@ -232,9 +250,9 @@ def _thompson_sampling_gp_gpu(
         "mu_sample": out["mu_sample"][0],
         "std_sample": out["std_sample"][0],
     }
-    if K == 1:
-        for key in ("ts_delta", "ts_info", "ts_gamma", "ts_p_choose", "ts_expected_post_entropy"):
-            single[key] = out[key][0]
+    for key, value in out.items():
+        if key not in single:
+            single[key] = np.asarray(value)[0]
     return single
 
 
@@ -549,6 +567,7 @@ def thompson_sampling(
     gpu_device: str = "cuda:0",
     strict_gpu: bool = False,
     sample_kwargs: dict | None = None,
+    info_metrics_fn: InformationMetricsFn | None = None,
 ):
     batch = BanditBatch(
         rewards=np.asarray(rewards_np),
@@ -573,6 +592,7 @@ def thompson_sampling(
                     n_samples=n_samples,
                     fixed_arm_value=fixed_arm_value,
                     gpu_device=gpu_device,
+                    info_metrics_fn=info_metrics_fn,
                 )
             except Exception as err:
                 if strict_gpu:
@@ -607,7 +627,7 @@ def thompson_sampling(
         if strict_gpu:
             raise RuntimeError("batched TS input requires GPU path")
         batch = int(rewards_np.shape[0])
-        out = {"a_pi": [], "a_star": [], "reg_star_pi": [], "theta_samples": [], "mu_sample": [], "std_sample": []}
+        out: dict[str, list] = {}
         c_arr = None if fixed_arm_value is None else np.asarray(fixed_arm_value)
         for b in range(batch):
             c_b = None if c_arr is None else (float(c_arr) if c_arr.ndim == 0 else float(c_arr[b]))
@@ -622,13 +642,10 @@ def thompson_sampling(
                 gpu_device=gpu_device,
                 strict_gpu=False,
                 sample_kwargs=sample_kwargs,
+                info_metrics_fn=info_metrics_fn,
             )
-            out["a_pi"].append(o["a_pi"])
-            out["a_star"].append(o["a_star"])
-            out["reg_star_pi"].append(o["reg_star_pi"])
-            out["theta_samples"].append(o["theta_samples"])
-            out["mu_sample"].append(o["mu_sample"])
-            out["std_sample"].append(o["std_sample"])
+            for key, value in o.items():
+                out.setdefault(key, []).append(value)
         return {k: np.asarray(v) for k, v in out.items()}
     device = next(model.parameters()).device if model.typ == "learned" else torch.device("cpu")
     rewards = torch.from_numpy(rewards_np).float().to(device) if not use_gp_cache else None
@@ -722,16 +739,14 @@ def thompson_sampling(
     }
     if use_gp_cache and K == 1:
         ret.update(
-            {
-                k: np.asarray(v, dtype=np.float32)
-                for k, v in one_arm_gaussian_info_metrics(
-                    mu=mu_sample[:, 0, 0],
-                    std=std_sample[:, 0, 0],
-                    sigma2_y=float(model.sigma2_Y),
-                    c=float(fixed_arm_value),
-                ).items()
-            }
+            _compute_information_metrics(
+                info_metrics_fn,
+                mu=mu_sample[:, 0, 0],
+                std=std_sample[:, 0, 0],
+                sigma2_y=float(model.sigma2_Y),
+                c=float(fixed_arm_value),
+            )
         )
     return ret
 
-__all__ = ["thompson_sampling"]
+__all__ = ["InformationMetricsFn", "thompson_sampling"]

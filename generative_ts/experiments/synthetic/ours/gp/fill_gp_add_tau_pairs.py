@@ -16,7 +16,7 @@ from generative_ts.analysis.plot.bandit import (
 )
 from generative_ts.experiments.synthetic.execution import ts_model
 from generative_ts.experiments.synthetic.data_generation import generate_dataset
-from generative_ts.pipeline.training.pretrain.run import train_model
+from generative_ts.experiments.training import train_model
 
 
 from generative_ts.paths import PROJECT_ROOT

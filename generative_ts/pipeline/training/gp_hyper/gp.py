@@ -12,7 +12,7 @@ from generative_ts.infrastructure.datasets import (
     resolve_dataset_dir,
 )
 from ..logging import gp_log_pd, gp_update_history
-from generative_ts.analysis.plot.training import plot_loss, plot_params, plot_posterior
+from ..diagnostics import NO_TRAINING_DIAGNOSTICS, TrainingDiagnostics
 from ..utils import DEVICE
 
 
@@ -194,7 +194,16 @@ def _gp_epoch_log(hist, log_path, epoch, n_epochs, cfg):
     )
 
 
-def _gp_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config):
+def _gp_write_final(
+    save_path,
+    init,
+    hist,
+    cfg,
+    data_dir,
+    data_cfg,
+    train_config,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     tau = float(torch.exp(init.log_tau).detach().cpu().item())
     v = float(torch.exp(init.log_v).detach().cpu().item())
     sigma2_y = float(torch.exp(init.log_sigma2_y).detach().cpu().item())
@@ -228,8 +237,8 @@ def _gp_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config
         "kernel_nu2": [float(vv) ** 2 for vv in hist["v"]],
         "decoder_sigma2_y": hist["sigma2_y"],
     }
-    plot_loss(history, save_path, "GP")
-    plot_params(history, save_path, "GP")
+    diagnostics.plot_loss(history, save_path, "GP")
+    diagnostics.plot_params(history, save_path, "GP")
     n_post = int(train_config.get("gp_post_samples", 100))
     if n_post > 0:
         try:
@@ -242,7 +251,7 @@ def _gp_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config
             model = GP_ts(config_dict=cfg_override)
             post_dir = os.path.join(save_path, "post")
             os.makedirs(post_dir, exist_ok=True)
-            plot_posterior(
+            diagnostics.plot_posterior(
                 model,
                 post_dir,
                 cfg.n_epochs - 1,
@@ -255,6 +264,16 @@ def _gp_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config
     return history, tau, v, sigma2_y
 
 
-def train_gp_hyperparams(train_config, save_path, dataset_path):
+def train_gp_hyperparams(
+    train_config,
+    save_path,
+    dataset_path,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     from ..pretrain.loops import train_gp
-    return train_gp(train_config, save_path, dataset_path)
+    return train_gp(
+        train_config,
+        save_path,
+        dataset_path,
+        diagnostics=diagnostics,
+    )

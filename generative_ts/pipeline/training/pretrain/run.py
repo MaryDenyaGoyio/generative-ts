@@ -11,10 +11,14 @@ import yaml
 from generative_ts.paths import CONFIG_ROOT, PROJECT_ROOT, SAVES_ROOT
 
 from .loops import train, train_gp
+from ..diagnostics import NO_TRAINING_DIAGNOSTICS, TrainingDiagnostics
 from ..utils import DEVICE, build_run_name
 
 
-def train_model(config: Dict[str, Any]) -> nn.Module:
+def train_model(
+    config: Dict[str, Any],
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+) -> nn.Module:
 
     is_resume = config.get('resume', False)
 
@@ -62,19 +66,29 @@ def train_model(config: Dict[str, Any]) -> nn.Module:
         raise ValueError("dataset_path must be specified in config")
 
     if model_type == 'GP':
-        train_gp(train_config, save_path, dataset_path)
+        train_gp(train_config, save_path, dataset_path, diagnostics=diagnostics)
         print(f"Training completed! Results saved to: {save_path}")
         return None
     if model_type == 'GP_RQ':
         from .loops import train_gp_rq
 
-        train_gp_rq(train_config, save_path, dataset_path)
+        train_gp_rq(
+            train_config,
+            save_path,
+            dataset_path,
+            diagnostics=diagnostics,
+        )
         print(f"Training completed! Results saved to: {save_path}")
         return None
     if model_type == 'GP_ADD':
         from .loops import train_gp_add
 
-        train_gp_add(train_config, save_path, dataset_path)
+        train_gp_add(
+            train_config,
+            save_path,
+            dataset_path,
+            diagnostics=diagnostics,
+        )
         print(f"Training completed! Results saved to: {save_path}")
         return None
 
@@ -126,9 +140,16 @@ def train_model(config: Dict[str, Any]) -> nn.Module:
     if is_resume:
         history = config.get('resume_history', config.get('resume_losses', []))
         model = train(model, train_config, save_path, model_type, dataset_path,
-                    start_epoch=start_epoch, history=history)
+                    start_epoch=start_epoch, history=history, diagnostics=diagnostics)
     else:
-        model = train(model, train_config, save_path, model_type, dataset_path)
+        model = train(
+            model,
+            train_config,
+            save_path,
+            model_type,
+            dataset_path,
+            diagnostics=diagnostics,
+        )
 
     print(f"Training completed! Results saved to: {save_path}")
     return model

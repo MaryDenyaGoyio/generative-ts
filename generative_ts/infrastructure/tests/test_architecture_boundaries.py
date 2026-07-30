@@ -13,6 +13,7 @@ def test_pipeline_does_not_encode_concrete_dataset_or_experiment_boundaries() ->
         "MIND",
         "outcome_Y.npy",
         "latent_theta.npy",
+        "generative_ts.analysis",
         "generative_ts.experiments",
         "import argparse",
         "import matplotlib",

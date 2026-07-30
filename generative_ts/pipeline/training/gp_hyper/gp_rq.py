@@ -6,7 +6,7 @@ from tqdm import tqdm
 
 from . import gp as gp_base
 from ..logging import gp_update_history
-from generative_ts.analysis.plot.training import plot_loss, plot_params, plot_posterior
+from ..diagnostics import NO_TRAINING_DIAGNOSTICS, TrainingDiagnostics
 from ..utils import DEVICE
 
 
@@ -98,7 +98,16 @@ def _gp_rq_epoch_log(hist, log_path, epoch, n_epochs, cfg):
     )
 
 
-def _gp_rq_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config):
+def _gp_rq_write_final(
+    save_path,
+    init,
+    hist,
+    cfg,
+    data_dir,
+    data_cfg,
+    train_config,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     tau = float(torch.exp(init.log_tau).detach().cpu().item())
     alpha = float(torch.exp(init.log_alpha).detach().cpu().item())
     v = float(torch.exp(init.log_v).detach().cpu().item())
@@ -136,8 +145,8 @@ def _gp_rq_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_con
         "kernel_nu2": [float(vv) ** 2 for vv in hist["v"]],
         "decoder_sigma2_y": hist["sigma2_y"],
     }
-    plot_loss(history, save_path, "GP_RQ")
-    plot_params(history, save_path, "GP_RQ")
+    diagnostics.plot_loss(history, save_path, "GP_RQ")
+    diagnostics.plot_params(history, save_path, "GP_RQ")
 
     n_post = int(train_config.get("gp_post_samples", 100))
     if n_post > 0:
@@ -153,7 +162,7 @@ def _gp_rq_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_con
             model = GP_rq_ts(config_dict=cfg_override)
             post_dir = os.path.join(save_path, "post")
             os.makedirs(post_dir, exist_ok=True)
-            plot_posterior(
+            diagnostics.plot_posterior(
                 model,
                 post_dir,
                 cfg.n_epochs - 1,
@@ -167,9 +176,19 @@ def _gp_rq_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_con
     return history, tau, alpha, v, sigma2_y
 
 
-def train_gp_rq_hyperparams(train_config, save_path, dataset_path):
+def train_gp_rq_hyperparams(
+    train_config,
+    save_path,
+    dataset_path,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     from ..pretrain.loops import train_gp_rq
-    return train_gp_rq(train_config, save_path, dataset_path)
+    return train_gp_rq(
+        train_config,
+        save_path,
+        dataset_path,
+        diagnostics=diagnostics,
+    )
 
 
 __all__ = [

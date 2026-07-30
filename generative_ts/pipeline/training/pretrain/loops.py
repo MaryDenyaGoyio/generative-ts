@@ -19,13 +19,7 @@ from ..logging import (
     write_param_history,
     format_display,
 )
-from generative_ts.analysis.plot.training import (
-    plot_loss,
-    plot_params,
-    plot_posterior,
-    plot_pr_inf,
-    plot_vae,
-)
+from ..diagnostics import NO_TRAINING_DIAGNOSTICS, TrainingDiagnostics
 from ..utils import DEVICE
 from ..gp_hyper import gp as gp_mod
 from ..gp_hyper import gp_add as gp_add_mod
@@ -39,7 +33,18 @@ def _skip_standard_series_plots(Y_test_eval) -> bool:
     return bool(arr.ndim >= 3 and arr.shape[-1] != 1)
 
 
-def train(model, train_config, save_path, model_name, dataset_path, n_eval=1, T_0_ratio=1/4, start_epoch=0, history=None):
+def train(
+    model,
+    train_config,
+    save_path,
+    model_name,
+    dataset_path,
+    n_eval=1,
+    T_0_ratio=1/4,
+    start_epoch=0,
+    history=None,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
 
     # 0-1) beta VAE [LOG]
     print("=" * 50)
@@ -101,6 +106,7 @@ def train(model, train_config, save_path, model_name, dataset_path, n_eval=1, T_
             theta_test_eval,
             config_eval,
             model_name,
+            diagnostics,
         )
 
     # -------------------
@@ -142,8 +148,8 @@ def train(model, train_config, save_path, model_name, dataset_path, n_eval=1, T_
         tqdm.write(log_msg)
 
         # [PLOT]
-        plot_loss(history, save_path, model_name)
-        plot_params(history, save_path, model_name)
+        diagnostics.plot_loss(history, save_path, model_name)
+        diagnostics.plot_params(history, save_path, model_name)
 
         # 2-1-2) Deep Log
         if epoch % n_eval == 0 or epoch == total_epochs - 1:
@@ -178,6 +184,7 @@ def train(model, train_config, save_path, model_name, dataset_path, n_eval=1, T_
                 config_eval,
                 model_name,
                 N_samples_plot,
+                diagnostics,
             )
 
             elapsed = time.time() - start
@@ -186,7 +193,12 @@ def train(model, train_config, save_path, model_name, dataset_path, n_eval=1, T_
     return model
 
 
-def train_gp(train_config, save_path, dataset_path):
+def train_gp(
+    train_config,
+    save_path,
+    dataset_path,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     if DEVICE.type != "cuda":
         print("[GP] CUDA not available (or forced off): running on CPU.")
 
@@ -256,12 +268,26 @@ def train_gp(train_config, save_path, dataset_path):
         if (epoch % cfg.gp_log_every == 0) or (epoch == cfg.n_epochs - 1):
             gp_mod._gp_epoch_log(hist, log_path, epoch, cfg.n_epochs, cfg)
 
-    history, _, _, _ = gp_mod._gp_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config)
+    history, _, _, _ = gp_mod._gp_write_final(
+        save_path,
+        init,
+        hist,
+        cfg,
+        data_dir,
+        data_cfg,
+        train_config,
+        diagnostics,
+    )
 
     return history
 
 
-def train_gp_add(train_config, save_path, dataset_path):
+def train_gp_add(
+    train_config,
+    save_path,
+    dataset_path,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     if DEVICE.type != "cuda":
         print("[GP_ADD] CUDA not available (or forced off): running on CPU.")
 
@@ -330,11 +356,25 @@ def train_gp_add(train_config, save_path, dataset_path):
         if (epoch % cfg.gp_log_every == 0) or (epoch == cfg.n_epochs - 1):
             gp_add_mod._gp_add_epoch_log(hist, log_path, epoch, cfg.n_epochs, cfg)
 
-    history, _, _, _, _ = gp_add_mod._gp_add_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config)
+    history, _, _, _, _ = gp_add_mod._gp_add_write_final(
+        save_path,
+        init,
+        hist,
+        cfg,
+        data_dir,
+        data_cfg,
+        train_config,
+        diagnostics,
+    )
     return history
 
 
-def train_gp_rq(train_config, save_path, dataset_path):
+def train_gp_rq(
+    train_config,
+    save_path,
+    dataset_path,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     if DEVICE.type != "cuda":
         print("[GP_RQ] CUDA not available (or forced off): running on CPU.")
 
@@ -403,13 +443,32 @@ def train_gp_rq(train_config, save_path, dataset_path):
         if (epoch % cfg.gp_log_every == 0) or (epoch == cfg.n_epochs - 1):
             gp_rq_mod._gp_rq_epoch_log(hist, log_path, epoch, cfg.n_epochs, cfg)
 
-    history, _, _, _, _ = gp_rq_mod._gp_rq_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config)
+    history, _, _, _, _ = gp_rq_mod._gp_rq_write_final(
+        save_path,
+        init,
+        hist,
+        cfg,
+        data_dir,
+        data_cfg,
+        train_config,
+        diagnostics,
+    )
     return history
 
 
 
 
-def run_pre_epoch_plots(model, model_name, dataset_path, save_path, Y_test_eval, theta_test_eval, config_eval, base_model_name):
+def run_pre_epoch_plots(
+    model,
+    model_name,
+    dataset_path,
+    save_path,
+    Y_test_eval,
+    theta_test_eval,
+    config_eval,
+    base_model_name,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     if _skip_standard_series_plots(Y_test_eval):
         tqdm.write("[PLOT] skip pre-epoch 1D posterior/vae plots for high-dimensional observations")
         return
@@ -423,7 +482,7 @@ def run_pre_epoch_plots(model, model_name, dataset_path, save_path, Y_test_eval,
     analysis_save_path = os.path.join(save_path, "anl")
     y_theta_path = os.path.join(save_path, "y_theta")
 
-    plot_posterior(
+    diagnostics.plot_posterior(
         model,
         posterior_save_path,
         pre_epoch,
@@ -434,7 +493,7 @@ def run_pre_epoch_plots(model, model_name, dataset_path, save_path, Y_test_eval,
         config=config_eval,
         N_samples=100,
     )
-    plot_pr_inf(
+    diagnostics.plot_pr_inf(
         model,
         analysis_save_path,
         pre_epoch,
@@ -444,7 +503,7 @@ def run_pre_epoch_plots(model, model_name, dataset_path, save_path, Y_test_eval,
         config=config_eval,
     )
     if not skip_theta_plots:
-        plot_vae(
+        diagnostics.plot_vae(
             y_theta_path,
             pre_epoch,
             model=model,
@@ -456,12 +515,24 @@ def run_pre_epoch_plots(model, model_name, dataset_path, save_path, Y_test_eval,
         )
 
 
-def run_eval_plots(model, model_name, dataset_path, save_path, epoch, Y_test_eval, theta_test_eval, config_eval, base_model_name, N_samples_plot):
+def run_eval_plots(
+    model,
+    model_name,
+    dataset_path,
+    save_path,
+    epoch,
+    Y_test_eval,
+    theta_test_eval,
+    config_eval,
+    base_model_name,
+    N_samples_plot,
+    diagnostics: TrainingDiagnostics = NO_TRAINING_DIAGNOSTICS,
+):
     if _skip_standard_series_plots(Y_test_eval):
         tqdm.write("[PLOT] skip eval 1D posterior/vae plots for high-dimensional observations")
         return
     posterior_save_path = os.path.join(save_path, "post")
-    plot_posterior(
+    diagnostics.plot_posterior(
         model,
         posterior_save_path,
         epoch,
@@ -474,7 +545,7 @@ def run_eval_plots(model, model_name, dataset_path, save_path, epoch, Y_test_eva
     )
 
     analysis_save_path = os.path.join(save_path, "anl")
-    plot_pr_inf(
+    diagnostics.plot_pr_inf(
         model,
         analysis_save_path,
         epoch,
@@ -491,7 +562,7 @@ def run_eval_plots(model, model_name, dataset_path, save_path, epoch, Y_test_eva
         and getattr(model.vae, "encoder_identity_init", False)
     )
     if not skip_theta_plots:
-        plot_vae(
+        diagnostics.plot_vae(
             y_theta_path,
             epoch,
             model=model,
