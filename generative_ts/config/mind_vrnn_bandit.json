@@ -1,9 +1,9 @@
 {
   "dataset": {
-    "train_zip": "repos/datasets/MIND/MINDsmall_train.zip",
-    "dev_zip": "repos/datasets/MIND/MINDsmall_dev.zip",
-    "utils_zip": "repos/datasets/MIND/MINDsmall_utils.zip",
-    "cache_dir": "repos/datasets/MIND/cache",
+    "train_zip": "generative_ts/artifacts/saves/datasets/real_world/mind/MINDsmall_train.zip",
+    "dev_zip": "generative_ts/artifacts/saves/datasets/real_world/mind/MINDsmall_dev.zip",
+    "utils_zip": "generative_ts/artifacts/saves/datasets/real_world/mind/MINDsmall_utils.zip",
+    "cache_dir": "generative_ts/artifacts/saves/datasets/real_world/mind/cache",
     "max_candidates": 10,
     "max_history": 20,
     "train_seq_len": 32,

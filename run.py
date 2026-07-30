@@ -8,6 +8,12 @@ EX:
   python run.py -c vrnn
   python run.py -r 250925_114532_VRNN_stdY1
 """
+from generative_ts.paths import (
+    CONFIG_ROOT,
+    DATASETS_ROOT,
+    LOGS_ROOT,
+    SAVES_ROOT,
+)
 
 import argparse
 import json
@@ -19,12 +25,6 @@ import sys
 from pathlib import Path
 import numpy as np
 from tqdm import tqdm
-
-project_root = Path(__file__).parent
-sys.path.append(str(project_root))
-
-repos_dir = project_root / "repos"
-if repos_dir.exists() and str(repos_dir) not in sys.path:   sys.path.append(str(repos_dir))
 
 def resolve_path(name, base='', suffix=None, fuzzy=False, files_only=False):
     def valid(p: Path) -> bool:
@@ -90,12 +90,12 @@ def parse_arguments() -> argparse.Namespace:
 
 # ---------------- Resume ----------------
 def prepare_resume(checkpoint_name: str):
-    from generative_ts.models.checkpoint import load_model_from_checkpoint
-    ckpt_path = resolve_path(checkpoint_name, base='saves', fuzzy=True)
+    from generative_ts.training.checkpoint import load_model_from_checkpoint
+    ckpt_path = resolve_path(checkpoint_name, base=SAVES_ROOT, fuzzy=True)
 
     if not ckpt_path.exists():
         if ckpt_path and str(ckpt_path) != ".":    print(f"Checkpoint not found: {ckpt_path}")
-        saves_dir = Path('saves')
+        saves_dir = SAVES_ROOT
         if saves_dir.exists():
             candidates = iter_run_dirs(saves_dir, exclude_parts=("_past", "_fail"))
             if not candidates:
@@ -134,7 +134,7 @@ def prepare_resume(checkpoint_name: str):
 
 # ---------------- New ----------------
 def prepare_new(config_name: str, args: argparse.Namespace):
-    config_path = resolve_path(config_name, base='generative_ts/config', suffix='.json', files_only=True)
+    config_path = resolve_path(config_name, base=CONFIG_ROOT, suffix='.json', files_only=True)
 
     if not config_path.exists() or not config_path.is_file():
         if config_path and str(config_path) != ".":    print(f"Config file not found: {config_path}")
@@ -214,7 +214,7 @@ def prepare_interactive():
     config_path = model_map[model_type]
 
     # dataset list
-    dataset_dir = Path('generative_ts/dataset')
+    dataset_dir = DATASETS_ROOT
     dataset_candidates = []
     if dataset_dir.exists():
         for cfg in dataset_dir.rglob('config.json'):
@@ -591,7 +591,7 @@ def _ensure_gp_dataset(
     if (ds / "config.json").exists() and (ds / "outcome_Y.npy").exists() and (ds / "latent_theta.npy").exists():
         return ds, False
 
-    from generative_ts.dataset.data import GP
+    from generative_ts.data.synthetic import GP
 
     dataset_root.mkdir(parents=True, exist_ok=True)
     ds.mkdir(parents=True, exist_ok=True)
@@ -629,7 +629,7 @@ def _ensure_gp_add_dataset(
     if (ds / "config.json").exists() and (ds / "outcome_Y.npy").exists() and (ds / "latent_theta.npy").exists():
         return ds, False
 
-    from generative_ts.dataset.data import GP_ADD
+    from generative_ts.data.synthetic import GP_ADD
 
     dataset_root.mkdir(parents=True, exist_ok=True)
     ds.mkdir(parents=True, exist_ok=True)
@@ -654,7 +654,7 @@ def _ensure_gp_add_dataset(
 
 
 def prepare_parallel_runs(max_parallel: int):
-    config_dir = Path('generative_ts/config')
+    config_dir = CONFIG_ROOT
     model_types = []
     if config_dir.exists():
         for cfg in sorted(config_dir.glob('*.json')):
@@ -667,11 +667,11 @@ def prepare_parallel_runs(max_parallel: int):
     model_choices = sorted(set(model_types)) or ["GP"]
     chosen_model = _select_from_list("MODEL:", model_choices)
     if chosen_model == "GP":
-        dataset_root = Path('generative_ts/dataset/gp_data')
+        dataset_root = DATASETS_ROOT / "gp"
         dataset_root.mkdir(parents=True, exist_ok=True)
         datasets = sorted([p for p in dataset_root.iterdir() if p.is_dir()])
         if not datasets:
-            print("No datasets found in generative_ts/dataset/gp_data")
+            print(f"No datasets found in {dataset_root}")
             raise SystemExit(1)
         sigma2_vals = sorted({s for p in datasets if (s := _parse_dataset_params(p)[2]) is not None})
         sel_tau = _prompt_dense_range("τ", 0.1, 10.0, 0.1)
@@ -715,7 +715,7 @@ def prepare_parallel_runs(max_parallel: int):
         base_cfg_name = "gp"
         additive = False
     elif chosen_model == "GP_ADD":
-        dataset_root = Path('generative_ts/dataset/gp_add_data')
+        dataset_root = DATASETS_ROOT / "gp_add"
         dataset_root.mkdir(parents=True, exist_ok=True)
         datasets = sorted([p for p in dataset_root.iterdir() if p.is_dir()])
         sigma2_vals = sorted({s for p in datasets if (s := _parse_dataset_params_add(p)[3]) is not None}) or [0.1, 1.0]
@@ -784,7 +784,7 @@ def prepare_parallel_runs(max_parallel: int):
         prompt, label = fix_prompt_map[key]
         print(f"[CONFIRM] fix {label} = {', '.join(_fmt_val(v) for v in fixed_values[key])}")
 
-    base_cfg_path = resolve_path(base_cfg_name, base='generative_ts/config', suffix='.json', files_only=True)
+    base_cfg_path = resolve_path(base_cfg_name, base=CONFIG_ROOT, suffix='.json', files_only=True)
     if not base_cfg_path.exists():
         print(f"{base_cfg_name} config not found in generative_ts/config")
         raise SystemExit(1)
@@ -827,9 +827,9 @@ def prepare_parallel_runs(max_parallel: int):
     return run_cfgs
 
 def run_parallel(configs: list[dict], max_parallel: int, force_cpu: bool = False):
-    tmp_dir = Path('generative_ts/config/_auto')
+    tmp_dir = CONFIG_ROOT / "_auto"
     tmp_dir.mkdir(parents=True, exist_ok=True)
-    log_dir = Path('generative_ts/logs/all')
+    log_dir = LOGS_ROOT / "all"
     log_dir.mkdir(parents=True, exist_ok=True)
     cfg_paths = []
     for i, cfg in enumerate(configs):
@@ -1002,7 +1002,7 @@ def main() -> None:
         if "OPENBLAS_NUM_THREADS" not in os.environ:
             os.environ["OPENBLAS_NUM_THREADS"] = os.environ["TORCH_NUM_THREADS"]
 
-    from generative_ts.train import train_model
+    from generative_ts.training.pretrain.run import train_model
 
     if args.all or (not args.resume and not args.config):
         configs = prepare_parallel_runs(args.max_parallel)

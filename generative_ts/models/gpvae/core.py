@@ -1,5 +1,3 @@
-import sys
-from pathlib import Path
 from typing import Dict, Tuple
 
 import numpy as np
@@ -8,18 +6,14 @@ import torch.nn as nn
 import matplotlib.pyplot as plt
 from datetime import datetime
 
-from ..base import Model
+from ..base import BanditPosteriorModel
+from generative_ts.external import require_external_repository
+from generative_ts.paths import PLOTS_ROOT
 
-REPO_ROOT = Path(__file__).resolve().parents[2] / "repos" / "GP-VAE"
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-PLOT_DIR = PROJECT_ROOT / "generative_ts" / "artifacts" / "plots"
-PLOT_DIR.mkdir(exist_ok=True)
+REPO_ROOT = require_external_repository("GP-VAE", import_subdirs=(".", "lib"))
+PLOT_DIR = PLOTS_ROOT
+PLOT_DIR.mkdir(parents=True, exist_ok=True)
 LIB_DIR = REPO_ROOT / "lib"
-for path in (REPO_ROOT, LIB_DIR):
-    if path.exists():
-        path_str = str(path)
-        if path_str not in sys.path:
-            sys.path.append(path_str)
 
 try:
     import tensorflow as tf
@@ -235,7 +229,7 @@ def _parse_observations(
     return full, missing_mask
 
 
-class GPVAE_ts(Model, nn.Module):
+class GPVAE_ts(BanditPosteriorModel, nn.Module):
 
     def __init__(self, config: Dict) -> None:
         nn.Module.__init__(self)

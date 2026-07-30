@@ -4,6 +4,10 @@ USE:
   python run_ts.py -P
   python run_ts.py -D
 """
+from generative_ts.paths import (
+    PLOTS_ROOT as ARTIFACT_PLOTS_ROOT,
+    SAVES_ROOT as ARTIFACT_SAVES_ROOT,
+)
 
 import argparse
 import json
@@ -17,16 +21,9 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-project_root = Path(__file__).parent
-sys.path.append(str(project_root))
-
-repos_dir = project_root / "repos"
-if repos_dir.exists() and str(repos_dir) not in sys.path:
-    sys.path.append(str(repos_dir))
-
-from generative_ts.bandit.plot import plot_regret_hyp, plot_regret_hyp_hyp
-from generative_ts.bandit.dec import run_reg_dec
-from generative_ts.bandit.run_ts import ts_model as run_thompson_sampling
+from generative_ts.entropy_regularization.plotting import plot_regret_hyp, plot_regret_hyp_hyp
+from generative_ts.entropy_regularization.regret import run_reg_dec
+from generative_ts.bandit.execution import ts_model as run_thompson_sampling
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -193,7 +190,7 @@ def _select_runs(
     model: str | None = None,
     prompt_order: list[str] | None = None,
 ) -> tuple[str, list[Path]]:
-    saves_dir = project_root / "generative_ts" / "artifacts" / "saves"
+    saves_dir = ARTIFACT_SAVES_ROOT
     models = sorted([d.name for d in saves_dir.iterdir() if d.is_dir() and not d.name.startswith("_")]) if saves_dir.exists() else []
     model = model or _pick("MODEL:", models)
     rows = _collect_model_runs(saves_dir=saves_dir, model=model, num_arms=args.num_arms, require_ts=require_ts)
@@ -304,7 +301,7 @@ def main() -> None:
     if args.config:
         run_path = Path(args.config)
         if not run_path.exists():
-            direct = project_root / "generative_ts" / "artifacts" / "saves" / args.config
+            direct = ARTIFACT_SAVES_ROOT / args.config
             if direct.exists():
                 run_path = direct
             else:
@@ -358,7 +355,7 @@ def main() -> None:
 
     if plot_mode:
         plot_kind = _pick("plot type:", ["reg_hyp", "reg_hyp_hyp"])
-        saves_dir = project_root / "generative_ts" / "artifacts" / "saves"
+        saves_dir = ARTIFACT_SAVES_ROOT
         models = sorted([d.name for d in saves_dir.iterdir() if d.is_dir() and not d.name.startswith("_")]) if saves_dir.exists() else []
         model = _pick("MODEL:", models)
         if plot_kind == "reg_hyp":
@@ -379,7 +376,7 @@ def main() -> None:
             )
             by_sym = {"tau": "τ", "sigma2y": "σ²ʏ", "nu2": "ν²"}[by]
             print(f"[PLOT] generated: {len(out_paths)}")
-            print(f"[PLOT] dir: {(project_root / 'plots' / 'ts' / f'lmbd_reg_by_{by_sym}').as_posix()}")
+            print(f"[PLOT] dir: {(ARTIFACT_PLOTS_ROOT / 'ts' / f'lmbd_reg_by_{by_sym}').as_posix()}")
         else:
             out_paths = plot_regret_hyp_hyp(
                 run_names={p.name for p in run_dirs},
@@ -387,7 +384,7 @@ def main() -> None:
             )
             d = "τ_tau_by_Δreg_each_lmbd" if y_by == "tau" else "τ_lmbd_by_Δreg_each_lmbd"
             print(f"[PLOT] generated: {len(out_paths)}")
-            print(f"[PLOT] dir: {(project_root / 'plots' / 'ts' / d).as_posix()}")
+            print(f"[PLOT] dir: {(ARTIFACT_PLOTS_ROOT / 'ts' / d).as_posix()}")
         return
     if dec_mode:
         print(f"[DEC] runs: {len(run_dirs)}")

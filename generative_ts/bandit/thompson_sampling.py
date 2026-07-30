@@ -7,12 +7,14 @@ import warnings
 import numpy as np
 import torch
 
-from ..dataset.gp import GP_ts
-from ..dataset.gp_add import GP_add_ts
-from ..dataset.gp_rq import GP_rq_ts
+from generative_ts.models.gp import GP_ts
+from generative_ts.models.gp import GP_add_ts
+from generative_ts.models.gp import GP_rq_ts
 from ..models.gpp_vae import GPP_VAE_ts
 from ..models.vrnn import VRNN_ts
-from .info import one_arm_gaussian_info_metrics
+from generative_ts.entropy_regularization.information import one_arm_gaussian_info_metrics
+
+from .tasks import BanditBatch
 
 
 def _to_np(x):
@@ -548,6 +550,12 @@ def thompson_sampling(
     strict_gpu: bool = False,
     sample_kwargs: dict | None = None,
 ):
+    batch = BanditBatch(
+        rewards=np.asarray(rewards_np),
+        latent=np.asarray(latent_np),
+        fixed_arm_value=fixed_arm_value,
+    )
+    batch.validate()
     sample_kwargs = {} if sample_kwargs is None else dict(sample_kwargs)
     use_gp_cache = isinstance(model, (GP_ts, GP_add_ts, GP_rq_ts))
     use_vrnn_fast = isinstance(model, VRNN_ts)
@@ -640,18 +648,24 @@ def thompson_sampling(
     std_sample = np.zeros((T, K, n_samples), dtype=np.float32)
     if use_gp_cache and hasattr(model, "reset_kernel"):
         model.reset_kernel()
+    sampler = getattr(model, "sample_z_t", None)
+    if not callable(sampler):
+        raise TypeError(
+            f"{type(model).__name__} does not implement arbitrary-mask online "
+            "latent inference. Add a bandit adapter with sample_z_t() before "
+            "using this model for Thompson sampling."
+        )
     sample_arg = None
-    if hasattr(model, "sample_z_t"):
-        try:
-            params = inspect.signature(model.sample_z_t).parameters
-            if "t_now" in params:
-                sample_arg = "t_now"
-            elif "target_t" in params:
-                sample_arg = "target_t"
-            elif "t" in params:
-                sample_arg = "t"
-        except (TypeError, ValueError):
-            sample_arg = None
+    try:
+        params = inspect.signature(sampler).parameters
+        if "t_now" in params:
+            sample_arg = "t_now"
+        elif "target_t" in params:
+            sample_arg = "target_t"
+        elif "t" in params:
+            sample_arg = "t"
+    except (TypeError, ValueError):
+        sample_arg = None
 
     for t in range(T):
         theta_draws = np.zeros(2 if K == 1 else K, dtype=float)

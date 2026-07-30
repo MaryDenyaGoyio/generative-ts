@@ -1,3 +1,3 @@
-from ..related_algorithms import LARLAgent
+from .core import LARLAgent
 
 __all__ = ["LARLAgent"]

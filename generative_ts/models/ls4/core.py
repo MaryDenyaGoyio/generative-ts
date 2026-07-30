@@ -1,97 +1,81 @@
-import os
-import sys
-import math
-import numpy as np
-import matplotlib.pyplot as plt
+from __future__ import annotations
 
+import numpy as np
 import torch
 import torch.nn as nn
-from pathlib import Path
 
-from ls4.models.ls4 import VAE as VAE_ls4
-from ls4.models.ls4 import Decoder as Decoder_ls4
+from ...external import require_external_repository
+from ..base import Model
 
-sys.path.append(str(Path(__file__).parent.parent))
-from models.base import Model
+require_external_repository("ls4")
+from ls4.models.ls4 import Decoder as Decoder_ls4  # type: ignore  # noqa: E402
+from ls4.models.ls4 import VAE as VAE_ls4  # type: ignore  # noqa: E402
 
 
 class AttrDict(dict):
-    def __getattr__(self, k):
-        try:    
-            return self[k]
-        except KeyError:
-            raise AttributeError(f"No attribute '{k}'")
+    def __getattr__(self, key):
+        try:
+            return self[key]
+        except KeyError as exc:
+            raise AttributeError(f"No attribute '{key}'") from exc
 
-    def __setattr__(self, k, v):
-        self[k] = v
-
-
-def dict2attr(d):
-    if isinstance(d, dict):
-        return AttrDict({k: dict2attr(v) for k, v in d.items()})
-    elif isinstance(d, list):
-        return [dict2attr(v) for v in d]
-    else:   
-        return d
+    def __setattr__(self, key, value):
+        self[key] = value
 
 
-# ================================================================================
-#                                   LS4 for TS
-# ================================================================================
+def dict2attr(value):
+    if isinstance(value, dict):
+        return AttrDict({key: dict2attr(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return [dict2attr(item) for item in value]
+    return value
+
 
 class Decoder_ts(Decoder_ls4):
-    """
-    p( x_t | z_<=t ) = N( z_t, std_Y^2 )
-    """
-    
+    """Identity/projection Gaussian observation model for LS4 latents."""
+
     def __init__(self, config, sigma, z_dim, in_channels, bidirectional):
         super().__init__(config, sigma, z_dim, in_channels, bidirectional)
-
-        # Override sigmoid activation to identity
         self.act = nn.Identity()
+        self.register_buffer(
+            "log_sigma",
+            torch.tensor(float(sigma), dtype=torch.float32).log(),
+        )
+        self.projection = (
+            nn.Linear(z_dim, in_channels) if z_dim != in_channels else None
+        )
 
-        # Make sigma a learnable parameter, initialized to provided sigma
-        # self.log_sigma = nn.Parameter(torch.log(torch.tensor(sigma)))
-        self.log_sigma = torch.log(torch.tensor(sigma))
+    @property
+    def observation_std(self) -> torch.Tensor:
+        return self.log_sigma.exp()
 
-        if z_dim != in_channels:
-            self.projection = nn.Linear(z_dim, in_channels)
-        else:
-            self.projection = None
-
-    def decode(self, z, x, t_vec):
-        if self.projection is not None:
-            z_mean = self.projection(z)
-        else:
-            z_mean = z
-
-        # Use learnable sigma parameter
-        sigma = torch.exp(self.log_sigma)
-        std = sigma * torch.ones_like(z_mean)
-        return z_mean, std
+    def decode(self, z, x=None, t_vec=None):
+        del x, t_vec
+        mean = self.projection(z) if self.projection is not None else z
+        return mean, self.observation_std * torch.ones_like(mean)
 
     def reconstruct(self, x, t_vec, z_post, z_post_back=None):
-        x_input = torch.cat([self.x_prior[None, None].expand(x.shape[0], -1, -1), x[:, :-1]], dim=1)
-        
+        del x
         if self.bidirectional and z_post_back is not None:
-            z_post_back = z_post_back.flip(1)
-            x, x_std = self.decode(torch.cat([z_post, z_post_back], dim=-1), x_input, t_vec)
-        else:
-            x, x_std = self.decode(z_post, x_input, t_vec)
-        
-        return x, x_std
+            z_post = torch.cat([z_post, z_post_back.flip(1)], dim=-1)
+        return self.decode(z_post, t_vec=t_vec)
 
 
 class LS4_ts(VAE_ls4, Model):
+    """LS4 VAE with a prefix-conditioned trajectory posterior.
+
+    LS4's upstream encoder is a sequence encoder, not an arbitrary-mask
+    Bayesian filter.  Sparse online feedback therefore requires a dedicated
+    bandit inference adapter and is deliberately rejected here.
+    """
 
     def __init__(self, config):
-        if not hasattr(config, 'n_labels'):
+        if not hasattr(config, "n_labels"):
             config.n_labels = 1
-        if not hasattr(config, 'classifier'):
+        if not hasattr(config, "classifier"):
             config.classifier = False
         super().__init__(config)
-        self.typ = 'learned'
-
+        self.typ = "learned"
         self.decoder = Decoder_ts(
             self.config.decoder,
             self.config.sigma,
@@ -101,370 +85,197 @@ class LS4_ts(VAE_ls4, Model):
         )
 
     def forward(self, x, timepoints, masks, labels=None, plot=False, sum=False):
-        # Adjust masks dim : (B, T) -> (B, T, 1)
         if masks.dim() == 2:
             masks = masks.unsqueeze(-1)
-        
-        
-        # Call parent forward with debug enabled
-        result = super().forward(x, timepoints, masks, labels, plot, sum)
-        
-        return result
+        return super().forward(x, timepoints, masks, labels, plot, sum)
 
-    def posterior_sample(self, x_given, T):
-        """
-        p( x_{1:T} | x_{1:T_0} ) : 1 sample
-        Generates full sequence samples conditioned on observations x_given
-        
-        Uses existing LS4 methods:
-        - VAE.reconstruct() for conditional prediction
-        - Encoder.encode() for posterior sampling
-        """
-        # Handle different input shapes
-        if x_given.dim() == 3:  # (T_0, 1, D)
-            T_0 = x_given.size(0)
-            x_given = x_given.squeeze()  # (T_0,)
-        elif x_given.dim() == 2:  # (T_0, 1)
-            T_0 = x_given.size(0)
-            x_given = x_given.squeeze(-1)  # (T_0,)
-        else:  # (T_0,)
-            T_0 = x_given.size(0)
-        
-        device = x_given.device
-        
-        with torch.no_grad():
-
-            # Setup for LS4 methods
-            self.setup_rnn(mode='dense')
-            
-            # Prepare inputs
-            x_obs = x_given.unsqueeze(0).unsqueeze(-1)  # (1, T_0, 1)
-            t_vec_obs = torch.arange(T_0, dtype=torch.float32, device=device)  # (T_0,)
-            t_vec_pred = torch.arange(T_0, T, dtype=torch.float32, device=device)  # (T-T_0,)
-            
-            if len(t_vec_pred) == 0:
-                # Only reconstruction, no prediction
-                x_recon = super().reconstruct(x_obs, t_vec_obs)  # Use parent's reconstruct
-                x_mean = x_recon.squeeze(0).cpu().numpy()  # (T_0, 1)
-                sigma = torch.exp(self.decoder.log_sigma)
-                x_std = (sigma * torch.ones_like(x_recon)).squeeze(0).cpu().numpy()
-                
-                # Add noise for sampling
-                eps = np.random.randn(*x_mean.shape) * x_std
-                x_sample = x_mean + eps
-                
-                return x_mean, x_std, x_sample
+    def _prefix_observations(self, x_given, mask, horizon: int) -> torch.Tensor:
+        device = next(self.parameters()).device
+        channels = int(self.config.in_channels)
+        values = torch.as_tensor(x_given, dtype=torch.float32, device=device)
+        if values.numel() == 0:
+            values = values.reshape(0, channels)
+        elif values.ndim == 1:
+            if channels == 1:
+                values = values.reshape(-1, 1)
+            elif values.numel() == channels:
+                values = values.reshape(1, channels)
             else:
-                # Simplified approach: use the parent's reconstruct for full sequence
-                # This should properly handle both reconstruction and prediction
-                try:
-                    # Get full sequence reconstruction + prediction 
-                    t_vec_full = torch.arange(T, dtype=torch.float32, device=device)
-                    x_full = super().reconstruct(x_obs, t_vec_obs, t_vec_pred=t_vec_pred)
-                    
-                    # x_full should be (1, T, 1) where T = T_0 + len(t_vec_pred)
-                    if x_full.shape[1] != T:
-                        # If shapes don't match, manually combine
-                        x_recon = super().reconstruct(x_obs, t_vec_obs)  # (1, T_0, 1)
-                        x_pred_only = x_full  # This is prediction part
-                        x_full = torch.cat([x_recon, x_pred_only], dim=1)
-                    
-                    x_mean = x_full.squeeze(0).cpu().numpy()  # (T, 1)
+                raise ValueError(
+                    f"Cannot interpret observations with shape {tuple(values.shape)} "
+                    f"for in_channels={channels}"
+                )
+        elif values.ndim == 3 and values.shape[1] == 1:
+            values = values.squeeze(1)
+        if values.ndim != 2 or values.shape[-1] != channels:
+            raise ValueError(
+                f"Expected observations with shape (M, {channels}), "
+                f"got {tuple(values.shape)}"
+            )
+        if values.shape[0] > horizon:
+            raise ValueError("Number of prefix observations exceeds the horizon")
 
-                    # Use learned sigma parameter
-                    sigma = torch.exp(self.decoder.log_sigma)
-                    x_std = (sigma * torch.ones_like(x_full)).squeeze(0).cpu().numpy()
-                    
-                    # Add noise for sampling
-                    eps = np.random.randn(*x_mean.shape) * x_std
-                    x_sample = x_mean + eps
-                    
-                    return x_mean, x_std, x_sample
-                    
-                except Exception as e:
-                    print(f"Reconstruct failed: {e}, using fallback")
-                    # Fallback: original broken method
-                    x_pred = super().reconstruct(x_obs, t_vec_obs, t_vec_pred=t_vec_pred)
-                    _, z_post_mean, _ = self.encoder.encode(x_obs, t_vec_obs, use_forward=True)
-                    x_recon, _ = self.decoder.decode(z_post_mean, None, t_vec_obs)
-                    x_full = torch.cat([x_recon, x_pred], dim=1)
-                    
-                    x_mean = x_full.squeeze(0).cpu().numpy()
-                    sigma = torch.exp(self.decoder.log_sigma)
-                    x_std = (sigma * torch.ones_like(x_full)).squeeze(0).cpu().numpy()
-                    eps = np.random.randn(*x_mean.shape) * x_std
-                    x_sample = x_mean + eps
-                    
-                    return x_mean, x_std, x_sample
-                    
-
-    def posterior_batch(self, x_given, T, N, verbose=2):
-        """
-        배치 처리된 posterior sampling - 획기적 성능 개선
-        p( x_<=T | x_<=T_0 ) : N sample, mean, var (vectorized)
-        """
-        T_0 = x_given.size(0)
-        device = x_given.device
-
-        with torch.no_grad():
-            self.setup_rnn(mode='dense')
-
-            # 배치 입력 준비: 차원 안전하게 처리
-            if x_given.dim() == 1:  # (T_0,)
-                x_obs_batch = x_given.unsqueeze(0).unsqueeze(-1)  # (1, T_0, 1)
-            elif x_given.dim() == 2:  # (T_0, 1)
-                x_obs_batch = x_given.unsqueeze(0)  # (1, T_0, 1)
-            elif x_given.dim() == 3:  # (T_0, 1, 1)
-                x_obs_batch = x_given.squeeze(1).unsqueeze(0)  # (1, T_0, 1)
+        if mask is not None:
+            mask_tensor = torch.as_tensor(mask, device=device)
+            if mask_tensor.dtype == torch.bool:
+                indices = torch.nonzero(mask_tensor, as_tuple=False).flatten()
             else:
-                x_obs_batch = x_given.unsqueeze(0)
+                indices = mask_tensor.to(dtype=torch.long).flatten()
+            prefix = torch.arange(values.shape[0], device=device)
+            if indices.numel() != prefix.numel() or not torch.equal(indices, prefix):
+                raise NotImplementedError(
+                    "LS4 only supports prefix-conditioned posterior inference. "
+                    "Sparse bandit feedback requires a separate LS4 filtering adapter."
+                )
+        return values
 
-            # N개로 복제: (N, T_0, 1)
-            x_obs_batch = x_obs_batch.repeat(N, 1, 1)
-            t_vec_obs = torch.arange(T_0, dtype=torch.float32, device=device)
-            t_vec_pred = torch.arange(T_0, T, dtype=torch.float32, device=device)
+    def _latent_trajectories(
+        self,
+        x_given: torch.Tensor,
+        horizon: int,
+        n_samples: int,
+    ) -> torch.Tensor:
+        device = next(self.parameters()).device
+        observed_count = x_given.shape[0]
+        self.setup_rnn(mode="dense")
 
-            if len(t_vec_pred) == 0:
-                # Reconstruction only
-                x_recon_batch = super().reconstruct(x_obs_batch, t_vec_obs)  # (N, T_0, 1)
-                x_mean_batch = x_recon_batch.cpu().numpy()
+        if observed_count:
+            observed_batch = x_given.unsqueeze(0).expand(n_samples, -1, -1)
+            observed_times = torch.arange(
+                observed_count, dtype=torch.float32, device=device
+            )
+            observed_z, _, _ = self.encoder.encode(
+                observed_batch,
+                observed_times,
+                use_forward=True,
+            )
+        else:
+            observed_z = torch.empty(
+                (n_samples, 0, int(self.config.z_dim)),
+                dtype=torch.float32,
+                device=device,
+            )
 
-                # 배치 noise 생성
-                sigma = torch.exp(self.decoder.log_sigma)
-                x_std_batch = (sigma * torch.ones_like(x_recon_batch)).cpu().numpy()
-                eps_batch = np.random.randn(*x_mean_batch.shape) * x_std_batch
-                x_samples_batch = x_mean_batch + eps_batch
+        state = self.decoder.latent.default_state(n_samples, device=device)
+        initial = self.decoder.z_prior.unsqueeze(0).expand(n_samples, -1)
 
-            else:
-                # Reconstruction + Prediction - 배치 처리
-                try:
-                    x_full_batch = super().reconstruct(x_obs_batch, t_vec_obs, t_vec_pred=t_vec_pred)  # (N, T, 1)
+        if observed_count:
+            warm_inputs = torch.cat([initial.unsqueeze(1), observed_z[:, :-1]], dim=1)
+            for time_index in range(observed_count):
+                _, _, _, state = self.decoder.latent.step(
+                    warm_inputs[:, time_index],
+                    state=state,
+                    t=torch.tensor(float(time_index), device=device),
+                    sample=False,
+                )
+            previous = observed_z[:, -1]
+        else:
+            previous = initial
 
-                    if x_full_batch.shape[1] != T:
-                        x_recon_batch = super().reconstruct(x_obs_batch, t_vec_obs)
-                        x_full_batch = torch.cat([x_recon_batch, x_full_batch], dim=1)
+        predicted = []
+        for time_index in range(observed_count, horizon):
+            draw, _, _, state = self.decoder.latent.step(
+                previous,
+                state=state,
+                t=torch.tensor(float(time_index), device=device),
+                sample=False,
+            )
+            predicted.append(draw)
+            previous = draw
 
-                    x_mean_batch = x_full_batch.cpu().numpy()  # (N, T, 1)
+        if predicted:
+            predicted_z = torch.stack(predicted, dim=1)
+            return torch.cat([observed_z, predicted_z], dim=1)
+        return observed_z[:, :horizon]
 
-                    # 배치 uncertainty
-                    sigma = torch.exp(self.decoder.log_sigma)
-                    x_std_batch = (sigma * torch.ones_like(x_full_batch)).cpu().numpy()
-                    eps_batch = np.random.randn(*x_mean_batch.shape) * x_std_batch
-                    x_samples_batch = x_mean_batch + eps_batch
-
-                except Exception as e:
-                    if verbose > 0:
-                        print(f"Batch reconstruct failed: {e}, using fallback")
-                    return self.posterior_sequential(x_given, T, N, verbose)
-
-            # 통계 계산 (vectorized)
-            mean_samples = x_mean_batch.mean(axis=0)  # (T, D)
-            var_alea = (x_std_batch ** 2).mean(axis=0)  # aleatoric
-            var_epis = x_mean_batch.var(axis=0)  # epistemic
-            var_samples = np.sqrt(var_alea + var_epis)  # (T, D)
-
-            return {
-                'mean_samples': mean_samples,
-                'var_samples': var_samples,
-                'x_samples': x_samples_batch,
-                'mu_samples': x_mean_batch,
-                'mu_std': x_mean_batch.std(axis=0, ddof=0),
-                'x_sigma': x_std_batch.mean(axis=0),
-                'recon_samples': []
-            }
-
-    def posterior_sequential(self, x_given, T, N, verbose=2):
-        """
-        기존 순차 처리 방식 (fallback용)
-        """
-        T_0 = x_given.size(0)
-
+    def posterior(self, x_given, T, N, mask=None, verbose=0):
+        del verbose
+        if T <= 0 or N <= 0:
+            raise ValueError(f"T and N must be positive, got T={T}, N={N}")
+        prefix = self._prefix_observations(x_given, mask, T)
         with torch.no_grad():
-            samples = []
-            means = []
-            stds = []
-            recon_samples = []
-
-            for i in range(N):
-                if i % 100 == 0 and verbose > 1:
-                    pass  # Remove noisy sampling output
-
-                # Single posterior sample for full sequence
-                sample_mean, sample_std, sample_traj = self.posterior_sample(x_given, T)
-
-                # Keep entire sequence (T, D)
-                means.append(sample_mean)  # (T, D)
-                stds.append(sample_std)    # (T, D)
-                samples.append(sample_traj)  # (T, D)
-
-
-        # Convert to arrays and compute statistics
-        means = np.stack(means)      # (N, T, D)
-        stds = np.stack(stds)        # (N, T, D)
-        samples = np.stack(samples)  # (N, T, D)
-
-        # Bayesian uncertainty decomposition for full sequence
-        mean_samples = means.mean(axis=0)                    # (T, D)
-        var_alea = (stds ** 2).mean(axis=0)                  # aleatoric
-        var_epis = means.var(axis=0)                         # epistemic
-        var_samples = np.sqrt(var_alea + var_epis)           # (T, D)
+            latent = self._latent_trajectories(prefix, T, N)
+            decoder_means, decoder_stds = self.decoder.decode(latent)
+            observations = (
+                decoder_means + decoder_stds * torch.randn_like(decoder_means)
+            )
+            predictive_std = torch.sqrt(
+                decoder_means.var(dim=0, unbiased=False)
+                + decoder_stds.square().mean(dim=0)
+            )
 
         return {
-            'mean_samples': mean_samples,
-            'var_samples': var_samples,
-            'x_samples': samples,
-            'mu_samples': means,
-            'mu_std': means.std(axis=0, ddof=0),
-            'x_sigma': stds.mean(axis=0),
-            'recon_samples': recon_samples
+            "mean_samples": decoder_means.mean(dim=0).cpu().numpy(),
+            "var_samples": predictive_std.cpu().numpy(),
+            "x_samples": observations.cpu().numpy(),
+            "mu_samples": decoder_means.cpu().numpy(),
+            "mu_std": decoder_means.std(dim=0, unbiased=False).cpu().numpy(),
+            "x_sigma": decoder_stds.mean(dim=0).cpu().numpy(),
+            "z_samples": latent.cpu().numpy(),
+            "z_mean": latent.mean(dim=0).cpu().numpy(),
+            "z_std": latent.std(dim=0, unbiased=False).cpu().numpy(),
         }
 
-    def posterior_y(self, x_given, T, N, verbose=2):
-        """
-        Observation posterior: p(x_{1:T} | x_{1:t_0}) - 배치 처리 우선, 실패시 순차 처리
-        """
-        try:
-            return self.posterior_batch(x_given, T, N, verbose)
-        except Exception as e:
-            if verbose > 0:
-                print(f"Batch processing failed: {e}, using sequential fallback")
-            return self.posterior_sequential(x_given, T, N, verbose)
+    def posterior_sample(self, x_given, T, mask=None):
+        posterior = self.posterior(x_given, T, N=1, mask=mask)
+        return (
+            posterior["mu_samples"][0],
+            posterior["x_sigma"],
+            posterior["x_samples"][0],
+        )
 
-    def posterior(self, x_given, T, N, mask=None, verbose=2):
-        """
-        Latent posterior with mask support
-        """
-        post = self.posterior_y(x_given, T, N, verbose)
-        try:
-            post.update(self.posterior_latent(x_given, T, N, verbose))
-        except Exception:
-            pass
-        return post
+    def posterior_batch(self, x_given, T, N, mask=None, verbose=0):
+        return self.posterior(x_given, T, N, mask=mask, verbose=verbose)
 
-    def posterior_latent(self, x_given, T, N, verbose=2):
-        """
-        Latent posterior: q(z_{1:T} | x_{1:t_0})
-        Returns latent state posterior distribution
-        """
-        T_0 = x_given.size(0)
-        device = x_given.device
+    def posterior_sequential(self, x_given, T, N, mask=None, verbose=0):
+        return self.posterior(x_given, T, N, mask=mask, verbose=verbose)
 
-        # Prepare input
-        x_input = x_given.unsqueeze(0).unsqueeze(-1)  # (1, T_0, 1)
-        t_vec = torch.arange(T_0, dtype=torch.float32, device=device)
+    def posterior_y(self, x_given, T, N, mask=None, verbose=0):
+        return self.posterior(x_given, T, N, mask=mask, verbose=verbose)
 
-        z_samples = []
-        z_means = []
-        z_stds = []
-
-        for n in range(N):
-            # Get encoder posterior q(z_{1:T_0} | x_{1:T_0})
-            z_post, z_post_mean, z_post_std = self.encoder.encode(x_input, t_vec, use_forward=True)
-
-            # For prediction phase (T_0:T), use decoder's latent model for prior rollout
-            if T > T_0:
-                # Extend latent sequence with prior rollout
-                z_pred_samples = []
-                z_pred_means = []
-                z_pred_stds = []
-
-                # Initialize with last posterior state
-                z_last = z_post[:, -1:, :]  # (1, 1, latent_dim)
-
-                for t in range(T_0, T):
-                    # Sample from prior p(z_t | z_{<t})
-                    # Use decoder's latent model
-                    z_pred, z_pred_mean, z_pred_std = self.decoder.latent.step(z_last)
-                    z_pred_samples.append(z_pred)
-                    z_pred_means.append(z_pred_mean)
-                    z_pred_stds.append(z_pred_std)
-                    z_last = z_pred
-
-                # Combine posterior and prior
-                z_full_sample = torch.cat([z_post, torch.cat(z_pred_samples, dim=1)], dim=1)
-                z_full_mean = torch.cat([z_post_mean, torch.cat(z_pred_means, dim=1)], dim=1)
-                z_full_std = torch.cat([z_post_std, torch.cat(z_pred_stds, dim=1)], dim=1)
-            else:
-                z_full_sample = z_post
-                z_full_mean = z_post_mean
-                z_full_std = z_post_std
-
-            z_samples.append(z_full_sample.squeeze().cpu().numpy())
-            if n == 0:  # For mean/std computation
-                z_means = z_full_mean.squeeze().cpu().numpy()
-                z_stds = z_full_std.squeeze().cpu().numpy()
-
-        z_samples = np.stack(z_samples, axis=0)  # (N, T, latent_dim) or (N, T)
-
+    def posterior_latent(self, x_given, T, N, mask=None, verbose=0):
+        del verbose
+        prefix = self._prefix_observations(x_given, mask, T)
+        with torch.no_grad():
+            latent = self._latent_trajectories(prefix, T, N)
         return {
-            'z_samples': z_samples,
-            'z_mean': z_means,
-            'z_std': z_stds
+            "z_samples": latent.cpu().numpy(),
+            "z_mean": latent.mean(dim=0).cpu().numpy(),
+            "z_std": latent.std(dim=0, unbiased=False).cpu().numpy(),
         }
 
-    # ------------------------------------------------------------------
-    # Rollout-based NLL for prior rollout penalty
-
-    def _segment_bounds(self, length: int, segments: int):
+    @staticmethod
+    def _segment_bounds(length: int, segments: int):
         segments = max(1, min(int(segments), length))
-        base = length // segments
-        rem = length % segments
+        base, remainder = divmod(length, segments)
         bounds = []
         start = 0
-        for i in range(segments):
-            seg_len = base + (1 if i < rem else 0)
-            end = start + seg_len
+        for index in range(segments):
+            end = start + base + (1 if index < remainder else 0)
             bounds.append((start, end))
             start = end
         return bounds
 
     def rollout_nll(self, x, timepoints, segments=4):
-        """Compute prior-rollout NLL over masked segments.
-
-        Args:
-            x: (B, T, D) observations
-            timepoints: (T,) time vector used by LS4
-            segments: number of masked segments to evaluate
-        Returns:
-            Scalar tensor (mean NLL across batch) summarising rollout penalty.
-        """
-        device = x.device
-        B, T, D = x.shape
-        bounds = self._segment_bounds(T, segments)
-
-        # constant observation std from decoder
-        sigma = torch.exp(self.decoder.log_sigma).to(device=device, dtype=x.dtype)
         loss_terms = []
-
-        for start, end in bounds:
-            if end <= start:
+        for start, end in self._segment_bounds(x.shape[1], segments):
+            if start == 0 or end <= start:
                 continue
-            # Need at least one observed point to condition on
-            if start == 0:
-                continue
-
-            x_obs = x[:, :start, :]
-            t_obs = timepoints[:start]
-            t_pred = timepoints[start:end]
-
-            # Use parent's reconstruct to get predictions for masked segment
-            # super().reconstruct expects (B, L_obs, D)
-            pred_full = super().reconstruct(x_obs, t_obs, t_vec_pred=t_pred)
-            if pred_full.shape[1] != (end - start):
-                pred_segment = pred_full[:, - (end - start):, :]
-            else:
-                pred_segment = pred_full
-
-            target = x[:, start:end, :]
+            prediction = super().reconstruct(
+                x[:, :start],
+                timepoints[:start],
+                t_vec_pred=timepoints[start:end],
+            )
+            prediction = prediction[:, -(end - start) :]
+            target = x[:, start:end]
+            std = self.decoder.observation_std * torch.ones_like(target)
             masks = torch.ones_like(target)
-            pred_std = sigma * torch.ones_like(target)
-
-            nll = self._nll_gauss(pred_segment, pred_std, target, masks, sum=True)
-            loss_terms.append(nll)
-
+            loss_terms.append(
+                self._nll_gauss(prediction, std, target, masks, sum=True)
+            )
         if not loss_terms:
             return x.new_zeros(())
+        return torch.stack(loss_terms).sum(dim=0).mean()
 
-        total_loss = torch.stack(loss_terms, dim=0).sum(dim=0)
-        return total_loss.mean()
-    
+
+__all__ = ["AttrDict", "Decoder_ts", "LS4_ts", "dict2attr"]

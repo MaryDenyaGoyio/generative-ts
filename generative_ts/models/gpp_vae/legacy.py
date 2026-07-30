@@ -9,7 +9,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from ..base import Model
+from ..base import BanditPosteriorModel
+from generative_ts.external import require_external_repository
 
 # ---------------- import with dummy ----------------  
 from importlib.machinery import ModuleSpec
@@ -24,14 +25,9 @@ def _ensure_stub_module(name: str):
 for _optional in ("h5py", "dask", "dask.array", "pandas"):
     _ensure_stub_module(_optional)
 
-REPO_ROOT = Path(__file__).resolve().parents[2] / "repos" / "GPPVAE"
+REPO_ROOT = require_external_repository("GPPVAE", import_subdirs=("pysrc", "pysrc/faceplace"))
 PYSRC_DIR = REPO_ROOT / "pysrc"
 FACEPLACE_DIR = PYSRC_DIR / "faceplace"
-for path in (PYSRC_DIR, FACEPLACE_DIR):
-    if path.exists():
-        path_str = str(path)
-        if path_str not in sys.path:
-            sys.path.append(path_str)
 
 from faceplace.gp import GP
 from faceplace.data_parser import FaceDataset
@@ -272,7 +268,7 @@ class Vmodel_ts(nn.Module):
 
 
 # ---------------- 3) GPPVAE for TS ----------------  
-class GPPVAE_ts(Model, nn.Module):
+class GPPVAE_ts(BanditPosteriorModel, nn.Module):
 
     def __init__(self, config: dict) -> None:
         super().__init__()

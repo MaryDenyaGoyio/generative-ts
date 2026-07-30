@@ -1,13 +1,11 @@
-from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
 import torch
 
 from generative_ts.models.gpp_vae import GPP_VAE_ts, LowRankSpectralMultiOutputKernel
-from generative_ts.models.spectral_gppvae_bandit import SpectralGPPVAEBandit, SpectralGPPVAETSAgent
-from generative_ts.models.spectral_gaussian_latent import SpectralGaussianLatentModel, SpectralGaussianLatentTSAgent
+from generative_ts.models.gpp_vae.bandit import SpectralGPPVAEBandit, SpectralGPPVAETSAgent
+from generative_ts.models.gpp_vae.spectral_gaussian_latent import (
+    SpectralGaussianLatentModel,
+    SpectralGaussianLatentTSAgent,
+)
 
 
 def test_low_rank_spectral_kernel_is_psd_and_full_size():

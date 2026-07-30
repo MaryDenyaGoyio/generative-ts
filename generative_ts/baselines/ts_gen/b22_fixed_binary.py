@@ -1,4 +1,5 @@
 from __future__ import annotations
+from generative_ts.paths import PLOTS_ROOT as ARTIFACT_PLOTS_ROOT
 
 import argparse
 import json
@@ -13,9 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+from generative_ts.paths import PROJECT_ROOT
 
 
 def _cuda_info(device: torch.device) -> dict:
@@ -258,7 +257,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--completion-horizon", type=int, default=3)
     parser.add_argument("--seed", type=int, default=20260605)
     parser.add_argument("--device", default="cuda:0")
-    parser.add_argument("--out-dir", default="plots/ts/b22_fixed_binary_tsgen_ps")
+    parser.add_argument("--out-dir", default=str(ARTIFACT_PLOTS_ROOT / 'ts/b22_fixed_binary_tsgen_ps'))
     parser.add_argument("--save-raw", action="store_true")
     return parser.parse_args()
 

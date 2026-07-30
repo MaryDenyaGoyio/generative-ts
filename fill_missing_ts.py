@@ -2,11 +2,12 @@
 from pathlib import Path
 import numpy as np
 
-from generative_ts.bandit.ts import run_ts as run_thompson_sampling
+from generative_ts.bandit.execution import ts_model as run_thompson_sampling
+from generative_ts.paths import SAVES_ROOT
 
 
 def main() -> None:
-    save_dir = Path("/home/marydenya/Downloads/generative-ts/generative_ts/saves/260116_081124_GPP_VAE_7")
+    save_dir = SAVES_ROOT / "260116_081124_GPP_VAE_7"
     ts_path = save_dir / "ts" / "TS_K1.npz"
     if not ts_path.exists():
         raise FileNotFoundError(ts_path)

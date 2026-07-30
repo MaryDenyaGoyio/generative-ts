@@ -1,3 +1,4 @@
-from ..related_algorithms import BetaPrior, PSARAgent
+from ..common import BetaPrior
+from .core import PSARAgent
 
 __all__ = ["BetaPrior", "PSARAgent"]

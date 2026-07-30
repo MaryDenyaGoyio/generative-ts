@@ -1,32 +1,35 @@
-import os
-import sys
 import math
 import numpy as np
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 
 import torch
 import torch.nn as nn
-from pathlib import Path
-sys.path.append(str(Path(__file__).parent.parent))
-from models.base import Model
+
+from ...external import require_external_repository
+from ..base import BanditPosteriorModel
+
+require_external_repository("VariationalRecurrentNeuralNetwork")
 from VariationalRecurrentNeuralNetwork.model import VRNN
 
-DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
-
-
-
-class VRNN_ts(VRNN, Model):
+class VRNN_ts(VRNN, BanditPosteriorModel):
 
     def __init__(self, x_dim, z_dim, h_dim, n_layers, std_Y, lmbd=0, lr_std=False, verbose=0):
+        if int(x_dim) != int(z_dim):
+            raise ValueError(
+                "VRNN_ts uses the identity decoder p(x_t | z_t), "
+                f"so x_dim must equal z_dim; got {x_dim} and {z_dim}"
+            )
+        if float(std_Y) <= 0:
+            raise ValueError(f"std_Y must be positive, got {std_Y}")
         super().__init__(x_dim=x_dim, h_dim=h_dim, z_dim=z_dim, n_layers=n_layers)
 
-        self.lmbd = lmbd
-        self.log_std_y = nn.Parameter(torch.log(torch.tensor(std_Y))) if lr_std else torch.log(torch.tensor(std_Y))
-        self.verbose, self.device = verbose, DEVICE
-        self.typ = 'learned'
+        self.lmbd = float(lmbd)
+        log_std_y = torch.tensor(float(std_Y), dtype=torch.float32).log()
+        if lr_std:
+            self.log_std_y = nn.Parameter(log_std_y)
+        else:
+            self.register_buffer("log_std_y", log_std_y)
+        self.verbose = int(verbose)
+        self.typ = "learned"
     
 
     def _reparameterized_sample(self, mean, std):
@@ -35,8 +38,6 @@ class VRNN_ts(VRNN, Model):
 
 
     def forward(self, x):
-        all_enc_mean, all_enc_std = [], []
-        all_dec_mean, all_dec_std = [], []
         kld_loss, nll_loss, ent_loss = 0, 0, 0
         
         h = torch.zeros(self.n_layers, x.size(1), self.h_dim, device=x.device)
@@ -68,11 +69,6 @@ class VRNN_ts(VRNN, Model):
             nll_loss += self._nll_gauss(dec_mean_t, dec_std_t, x[t])
             ent_loss += self.lmbd * self._entropy_gauss(prior_std_t)
             
-            all_enc_mean.append(enc_mean_t)
-            all_enc_std.append(enc_std_t)
-            all_dec_mean.append(dec_mean_t)
-            all_dec_std.append(dec_std_t)
-        
         return {
             'kld_loss': kld_loss,
             'nll_loss': nll_loss, 

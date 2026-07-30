@@ -1,29 +1,24 @@
 from __future__ import annotations
+from generative_ts.paths import SAVES_ROOT as ARTIFACT_SAVES_ROOT
 
 import json
-import sys
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 from tqdm import tqdm
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-REPO_DIR = PROJECT_ROOT / "generative_ts" / "external" / "repos"
-if REPO_DIR.exists():
-    repo_str = str(REPO_DIR)
-    if repo_str not in sys.path:
-        sys.path.append(repo_str)
-
-from ..dataset.ar1 import AR1_ts
-from ..dataset.gp import GP_ts
-from ..dataset.gp_add import GP_add_ts
-from ..dataset.gp_rq import GP_rq_ts
+from generative_ts.models.gp import AR1_ts
+from generative_ts.models.gp import GP_ts
+from generative_ts.models.gp import GP_add_ts
+from generative_ts.models.gp import GP_rq_ts
+from generative_ts.data.paths import resolve_dataset_dir
 from ..models.gpp_vae import GPP_VAE_ts
 from ..models.vrnn import VRNN_ts
-from ..models.checkpoint import load_model_from_checkpoint
-from .info import one_arm_gaussian_info_metrics
-from .ts import thompson_sampling
+from ..training.checkpoint import load_model_from_checkpoint
+from generative_ts.entropy_regularization.information import one_arm_gaussian_info_metrics
+
+from .thompson_sampling import thompson_sampling
 
 
 def ts_model(
@@ -50,34 +45,7 @@ def ts_model(
     sample_kwargs = {} if sample_kwargs is None else dict(sample_kwargs)
 
     if baseline is not None and dataset_path is not None:
-        ds_raw = str(dataset_path)
-        ds_candidates = [Path(ds_raw)]
-        ds_candidates += [PROJECT_ROOT / ds_raw] if ds_raw.startswith("generative_ts/") else [PROJECT_ROOT / "generative_ts" / ds_raw]
-        ds_base = PROJECT_ROOT / "generative_ts" / "dataset"
-        gp_base = ds_base / "gp_data"
-        name = Path(ds_raw).name
-        variants = [
-            name,
-            name.replace("stdY1.0", "stdY1"),
-            name.replace("_sigmaf1", ""),
-            name.replace("_sigmaf1.0", ""),
-            name.replace("_sigmaf1", "").replace("stdY1.0", "stdY1"),
-        ]
-        ds_candidates += [root / v for root in (ds_base, gp_base) for v in variants]
-        data_dir = next((p for p in ds_candidates if p.exists()), None)
-        if data_dir is None:
-            for root in (ds_base, gp_base):
-                if not root.exists():
-                    continue
-                for v in variants:
-                    m = sorted(root.glob(f"{v}*"))
-                    if m:
-                        data_dir = m[0]
-                        break
-                if data_dir is not None:
-                    break
-        if data_dir is None:
-            raise FileNotFoundError(f"dataset not found: {dataset_path}")
+        data_dir = resolve_dataset_dir(dataset_path, family_hints=("gp", "ar1"))
 
         cfg_path = data_dir / "config.json"
         if not cfg_path.exists():
@@ -102,17 +70,17 @@ def ts_model(
         else:
             data_cfg = config.get("data", {})
             std_y = float(np.sqrt(float(data_cfg["sigma2_Y"]))) if "sigma2_Y" in data_cfg else data_cfg.get("std_Y", 1)
-            out_dir = PROJECT_ROOT / "generative_ts" / "artifacts" / "saves" / f"{datetime.now().strftime('%y%m%d_%H%M%S')}_{b.upper()}_stdY{std_y}" / "ts"
+            out_dir = ARTIFACT_SAVES_ROOT / f"{datetime.now().strftime('%y%m%d_%H%M%S')}_{b.upper()}_stdY{std_y}" / "ts"
         out_dir.mkdir(parents=True, exist_ok=True)
     else:
         run_name = str(run_dir)
         run_path = Path(run_name)
         if not run_path.exists():
-            direct = PROJECT_ROOT / "generative_ts" / "artifacts" / "saves" / run_name
+            direct = ARTIFACT_SAVES_ROOT / run_name
             if direct.exists():
                 run_path = direct
             else:
-                saves_root = PROJECT_ROOT / "generative_ts" / "artifacts" / "saves"
+                saves_root = ARTIFACT_SAVES_ROOT
                 match = next((p for p in saves_root.glob(f"*{run_name}*") if p.exists()), None)
                 if match is None:
                     match = next((p for p in saves_root.rglob(f"*{run_name}*") if p.exists()), None)
@@ -137,11 +105,10 @@ def ts_model(
                 if "data" in cfg:
                     data_cfg = dict(cfg["data"])
                 else:
-                    ds_raw = str(cfg["dataset_path"])
-                    ds_candidates = [Path(ds_raw), PROJECT_ROOT / ds_raw, PROJECT_ROOT / "generative_ts" / ds_raw]
-                    ds_resolved = next((p for p in ds_candidates if p.exists()), None)
-                    if ds_resolved is None:
-                        raise FileNotFoundError(f"dataset config not found: {cfg['dataset_path']}")
+                    ds_resolved = resolve_dataset_dir(
+                        cfg["dataset_path"],
+                        family_hints=("gp", "gp_add", "gp_rq", "gp_matern"),
+                    )
                     ds_cfg = json.loads((ds_resolved / "config.json").read_text(encoding="utf-8"))
                     data_cfg = ds_cfg["data"]
                 if config.get("model_type") == "GP_ADD":
@@ -182,33 +149,10 @@ def ts_model(
         else:
             raise ValueError(f"Unknown baseline: {baseline}")
 
-        ds_raw = str(cfg.get("dataset_path", ""))
-        ds_candidates = [Path(ds_raw), PROJECT_ROOT / ds_raw, PROJECT_ROOT / "generative_ts" / ds_raw]
-        ds_base = PROJECT_ROOT / "generative_ts" / "dataset"
-        gp_base = ds_base / "gp_data"
-        name = Path(ds_raw).name
-        variants = [
-            name,
-            name.replace("stdY1.0", "stdY1"),
-            name.replace("_sigmaf1", ""),
-            name.replace("_sigmaf1.0", ""),
-            name.replace("_sigmaf1", "").replace("stdY1.0", "stdY1"),
-        ]
-        ds_candidates += [root / v for root in (ds_base, gp_base) for v in variants]
-        data_dir = next((p for p in ds_candidates if p.exists()), None)
-        if data_dir is None:
-            for root in (ds_base, gp_base):
-                if not root.exists():
-                    continue
-                for v in variants:
-                    m = sorted(root.glob(f"{v}*"))
-                    if m:
-                        data_dir = m[0]
-                        break
-                if data_dir is not None:
-                    break
-        if data_dir is None:
-            raise FileNotFoundError(f"dataset not found: {cfg.get('dataset_path')}")
+        data_dir = resolve_dataset_dir(
+            cfg.get("dataset_path", ""),
+            family_hints=("gp", "gp_add", "gp_rq", "gp_matern", "ar1"),
+        )
 
     y_all = np.load(data_dir / "outcome_Y.npy")
     theta_all = np.load(data_dir / "latent_theta.npy")

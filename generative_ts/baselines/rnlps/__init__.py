@@ -1,3 +1,3 @@
-from ..related_algorithms import RNLPSAgent
+from .core import RNLPSAgent
 
 __all__ = ["RNLPSAgent"]

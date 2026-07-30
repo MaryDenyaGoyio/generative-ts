@@ -1,3 +1,3 @@
-from ..related_algorithms import TSGenAgent
+from .core import TSGenAgent
 
 __all__ = ["TSGenAgent"]

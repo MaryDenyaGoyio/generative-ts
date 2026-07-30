@@ -1,4 +1,5 @@
 from __future__ import annotations
+from generative_ts.paths import SAVES_ROOT as ARTIFACT_SAVES_ROOT
 
 import argparse
 import json
@@ -13,7 +14,7 @@ import numpy as np
 import torch
 
 
-ROOT = Path(__file__).resolve().parents[2]
+from generative_ts.paths import PROJECT_ROOT as ROOT
 
 
 def _simulate_states(n_paths: int, horizon: int, n_risky: int, p: float, q: float, seed: int, device: torch.device):
@@ -139,7 +140,7 @@ def main():
     parser.add_argument("--gen-horizon", type=int, default=40)
     parser.add_argument("--seed", type=int, default=260605)
     parser.add_argument("--device", default="cuda:0")
-    parser.add_argument("--out-dir", default="saves/260605_b22_toy")
+    parser.add_argument("--out-dir", default=str(ARTIFACT_SAVES_ROOT / '260605_b22_toy'))
     args = parser.parse_args()
 
     if not torch.cuda.is_available() or torch.cuda.device_count() < 1:

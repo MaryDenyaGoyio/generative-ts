@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from ..base import Model
+from ..base import BanditPosteriorModel
 
 
 class GPPVAEEncoderDecoder(nn.Module):
@@ -339,7 +339,7 @@ class LowRankSpectralMultiOutputKernel(nn.Module):
             }
 
 
-class GPP_VAE_ts(Model, nn.Module):
+class GPP_VAE_ts(BanditPosteriorModel, nn.Module):
     def __init__(self, config: dict) -> None:
         super().__init__()
         self.typ = "learned"
@@ -918,7 +918,6 @@ class GPP_VAE_ts(Model, nn.Module):
         return 0.5 * self.theta_dim * (const + logdet).to(self.kernel.raw_length_scale.dtype)
 
     def fit_epoch(self, loader, beta: float = 1.0, debug_epoch: int | None = None):
-        del beta
         device = next(self.parameters()).device
         total_loss = total_recon = total_kld = total_kld_direct = total_logz = total_qstar = total_ent = total_reg = 0.0
         num_batches = 0
@@ -987,7 +986,7 @@ class GPP_VAE_ts(Model, nn.Module):
                     f" kld_direct={kld_vals[inspect_idx].item():.4f}"
                 )
 
-            loss_vals = -recon_log + kld_vals
+            loss_vals = -recon_log + float(beta) * kld_vals
             batch_loss = loss_vals.mean() + ent_term + reg_term
             batch_recon = (-recon_log).mean()
             batch_qstar = (-qstar_log).mean()

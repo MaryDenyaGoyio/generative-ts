@@ -1,9 +1,4 @@
-from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
-from generative_ts.exp.run_related_baseline_smoke import RUNNERS
+from generative_ts.experiments.baselines.related_smoke import RUNNERS
 
 
 def test_related_baseline_smoke_runners_finish():

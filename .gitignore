@@ -7,10 +7,10 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-repos/
-logs/
-plots/
-saves/
+/repos/
+/logs/
+/plots/
+/saves/
 generative_ts/artifacts/logs/*
 generative_ts/artifacts/plots/*
 generative_ts/artifacts/saves/*

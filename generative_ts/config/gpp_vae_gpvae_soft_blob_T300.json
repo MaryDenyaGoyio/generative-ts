@@ -1,6 +1,6 @@
 {
   "model_type": "GPP_VAE",
-  "dataset_path": "/home/marydenya/Downloads/generative-ts/generative_ts/dataset/gpvae_soft_blob_data/gpvae_soft_blob_T300_lt5_a1_r3_sig0.1_N1000",
+  "dataset_path": "generative_ts/artifacts/saves/datasets/gpp_vae_spectral/gpvae_soft_blob_T300_lt5_a1_r3_sig0.1_N1000",
   "model": {
     "vae": {
       "x_dim": 1024,

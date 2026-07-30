@@ -230,7 +230,7 @@ def _gp_write_final(save_path, init, hist, cfg, data_dir, data_cfg, train_config
     n_post = int(train_config.get("gp_post_samples", 100))
     if n_post > 0:
         try:
-            from ...dataset.gp import GP_ts
+            from generative_ts.models.gp import GP_ts
             cfg_override = {"data": dict(data_cfg)}
             cfg_override["data"]["tau"] = tau
             cfg_override["data"]["v"] = v

@@ -2,15 +2,23 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
-import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-
-from generative_ts.exp.oracle_guard import ORACLE_DIAGNOSTIC_ALGORITHMS, KNOWN_OURS_ALGORITHMS, require_not_oracle_algorithm
-from generative_ts.exp.run_framework_strength_benchmark import AgentConfig, run_a_episode, run_b_episode
-from generative_ts.exp.run_periodic_forgetting_experiment import PeriodicCondition, run_episode
+from generative_ts.experiments.synthetic.ours.oracle_diagnostics.oracle_guard import (
+    KNOWN_OURS_ALGORITHMS,
+    ORACLE_DIAGNOSTIC_ALGORITHMS,
+    require_not_oracle_algorithm,
+)
+from generative_ts.experiments.synthetic.ps_vs_ts.framework_strength.benchmark import (
+    AgentConfig,
+    run_a_episode,
+    run_b_episode,
+)
+from generative_ts.experiments.synthetic.ps_vs_ts.run_periodic_forgetting import (
+    PeriodicCondition,
+    run_episode,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -54,7 +62,7 @@ def test_oracle_guard_requires_explicit_allow_flag_for_periodic_gp() -> None:
 def test_new_ours_algorithm_names_must_be_classified() -> None:
     pattern = re.compile(r'"(Ours-[A-Za-z0-9][A-Za-z0-9-]*)"')
     found: set[str] = set()
-    for path in (REPO_ROOT / "generative_ts" / "exp").rglob("*.py"):
+    for path in (REPO_ROOT / "generative_ts" / "experiments").rglob("*.py"):
         found.update(pattern.findall(path.read_text(encoding="utf-8")))
 
     unclassified = sorted(found - KNOWN_OURS_ALGORITHMS)
@@ -65,7 +73,7 @@ def test_new_ours_algorithm_names_must_be_classified() -> None:
 
 
 def test_oracle_experiment_scripts_require_explicit_diagnostic_flag() -> None:
-    for path in (REPO_ROOT / "generative_ts" / "exp").rglob("*.py"):
+    for path in (REPO_ROOT / "generative_ts" / "experiments").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         if not any(name in text for name in ORACLE_DIAGNOSTIC_ALGORITHMS):
             continue
@@ -75,7 +83,7 @@ def test_oracle_experiment_scripts_require_explicit_diagnostic_flag() -> None:
 
 
 def test_oracle_configs_are_labeled_as_oracle_when_present() -> None:
-    for path in (REPO_ROOT / "generative_ts" / "exp").rglob("*.py"):
+    for path in (REPO_ROOT / "generative_ts" / "experiments").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         if "model-matched" not in text and "structured-gp-particles" not in text:
             continue

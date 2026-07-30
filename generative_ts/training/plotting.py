@@ -528,16 +528,16 @@ def plot_posterior(model, save_path, epoch, model_name=None, dataset_path=None, 
             config_path = Path(dataset_path) / 'config.json'
             data_model, data_model_name = (None, None)
             if data_type == 'ar1':
-                from ..dataset.ar1 import AR1_ts
+                from generative_ts.models.gp import AR1_ts
                 data_model, data_model_name = AR1_ts(config_path=config_path), 'AR1'
             elif data_type == 'gp_add':
-                from ..dataset.gp_add import GP_add_ts
+                from generative_ts.models.gp import GP_add_ts
                 data_model, data_model_name = GP_add_ts(config_path=config_path), 'GP_ADD'
             elif data_type == 'gp_rq':
-                from ..dataset.gp_rq import GP_rq_ts
+                from generative_ts.models.gp import GP_rq_ts
                 data_model, data_model_name = GP_rq_ts(config_path=config_path), 'GP_RQ'
             elif data_type == 'gp':
-                from ..dataset.gp import GP_ts
+                from generative_ts.models.gp import GP_ts
                 data_model, data_model_name = GP_ts(config_path=config_path), 'GP'
             if data_model is not None:
                 data_label = data_model_name.upper()

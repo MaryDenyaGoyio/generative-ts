@@ -1,3 +1,3 @@
-from ..related_algorithms import NeuralPESAgent
+from .core import NeuralPESAgent
 
 __all__ = ["NeuralPESAgent"]

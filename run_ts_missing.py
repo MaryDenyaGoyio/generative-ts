@@ -3,7 +3,8 @@ from pathlib import Path
 import json
 import torch
 
-from generative_ts.bandit.ts import run_ts as run_thompson_sampling
+from generative_ts.bandit.execution import ts_model as run_thompson_sampling
+from generative_ts.paths import PLOTS_ROOT
 
 
 def _latest_runs_json(plots_root: Path) -> Path:
@@ -18,7 +19,7 @@ def _latest_runs_json(plots_root: Path) -> Path:
 
 
 def main() -> None:
-    plots_root = Path("/home/marydenya/Downloads/generative-ts/plots")
+    plots_root = PLOTS_ROOT
     runs_path = _latest_runs_json(plots_root)
     instance_indices = list(range(100))
 

@@ -1,24 +1,14 @@
-"""
-Base class for all generative time series models.
-Enforces posterior interface: p(Y_1:T | Y_M) where M is arbitrary mask.
-"""
+"""Interfaces shared by generative time-series models."""
 from abc import ABC, abstractmethod
-import torch
-import numpy as np
 
 
 class Model(ABC):
-    """
-    모든 생성 모델의 베이스 클래스
+    """A model that can sample a trajectory posterior.
 
-    필수 속성:
-    - self.typ: 'data' (true model: AR1, GP) or 'learned' (trained model: VRNN, LS4, LatentODE)
-
-    필수 메서드:
-    - posterior(y_given, T, N, mask=None, verbose=0)
-      → masked observation Y_M을 받아 전체 horizon Y_1:T에 대한 posterior 반환
-    - sample_z_t(y_obs, target_t, mask=None, n_samples=1)
-      → 관측값 y_obs를 받아 target_t 시점의 latent z_t만 효율적으로 샘플링 (Thompson sampling용)
+    ``mask=None`` means that observations form the prefix
+    ``{0, ..., len(y_given)-1}``.  A concrete model may support arbitrary
+    observed indices; models that only support prefixes must reject a
+    non-prefix mask explicitly.
     """
 
     @abstractmethod
@@ -45,7 +35,11 @@ class Model(ABC):
                 'z_mean': (T, D_z) latent mean (optional)
                 'z_std': (T, D_z) latent std (optional)
         """
-        pass
+        raise NotImplementedError
+
+
+class BanditPosteriorModel(Model):
+    """A trajectory model with online latent sampling for bandit policies."""
 
     @abstractmethod
     def sample_z_t(self, y_obs, target_t, mask=None, n_samples=1):
@@ -58,7 +52,11 @@ class Model(ABC):
             mask: None (prefix: M={0,...,|y_obs|-1}) or array of observed indices
             n_samples: number of samples
 
-        Returns:
-            z_t samples: (n_samples, D_z)
+        Returns a tensor or a mapping containing ``z`` with shape
+        ``(n_samples, D_z)``.  A mapping may additionally expose ``mu`` and
+        ``sigma`` for diagnostics.
         """
-        pass
+        raise NotImplementedError
+
+
+__all__ = ["BanditPosteriorModel", "Model"]

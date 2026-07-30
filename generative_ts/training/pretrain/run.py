@@ -1,11 +1,14 @@
 import json
 import os
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, Any
 
 import torch
 import torch.nn as nn
 import yaml
+
+from generative_ts.paths import CONFIG_ROOT, PROJECT_ROOT, SAVES_ROOT
 
 from .loops import train, train_gp
 from ..utils import DEVICE, build_run_name
@@ -27,11 +30,11 @@ def train_model(config: Dict[str, Any]) -> nn.Module:
             model_group = "GP"
         dataset_path = config.get('dataset_path')
         run_name = build_run_name(timestamp, config['model_type'], config['model'], config.get('train'), dataset_path)
-        base_path = os.path.join("generative_ts", "artifacts", "saves", model_group, run_name)
+        base_path = SAVES_ROOT / model_group / run_name
         save_path = base_path
         suffix = 1
         while os.path.exists(save_path):
-            save_path = f"{base_path}_{suffix}"
+            save_path = Path(f"{base_path}_{suffix}")
             suffix += 1
         os.makedirs(save_path, exist_ok=True)
         os.makedirs(os.path.join(save_path, "anl"), exist_ok=True)
@@ -43,7 +46,9 @@ def train_model(config: Dict[str, Any]) -> nn.Module:
         json.dump(config_to_save, f, indent=2)
 
     if 'model' in config and 'config_path' in config['model']:
-        yaml_config_path = config['model']['config_path']
+        yaml_config_path = Path(config['model']['config_path'])
+        if not yaml_config_path.is_absolute():
+            yaml_config_path = PROJECT_ROOT / yaml_config_path
         if os.path.exists(yaml_config_path):
             import shutil
             shutil.copy2(yaml_config_path, os.path.join(save_path, "ls4_config.yaml"))
@@ -82,7 +87,9 @@ def train_model(config: Dict[str, Any]) -> nn.Module:
 
         elif model_type == 'LS4':
             from ...models.ls4 import LS4_ts, dict2attr
-            cfg_path = model_config.get('config_path', 'generative_ts/config/ls4_config.yaml')
+            cfg_path = Path(model_config.get('config_path', CONFIG_ROOT / 'ls4_config.yaml'))
+            if not cfg_path.is_absolute():
+                cfg_path = PROJECT_ROOT / cfg_path
             cfg_all = yaml.safe_load(open(cfg_path, "r", encoding="utf-8"))
             cfg_all = dict2attr(cfg_all)
             ls4_config = cfg_all.model
@@ -104,7 +111,7 @@ def train_model(config: Dict[str, Any]) -> nn.Module:
             model = LatentODE_ts(Config(**model_config)).to(DEVICE)
 
         elif model_type == 'GPPVAE':
-            from ...models.gppvae import GPPVAE_ts
+            from ...models.gpp_vae.legacy import GPPVAE_ts
             model = GPPVAE_ts(model_config).to(DEVICE)
         elif model_type in {'GPP_VAE', 'GPP-VAE'}:
             from ...models.gpp_vae import GPP_VAE_ts

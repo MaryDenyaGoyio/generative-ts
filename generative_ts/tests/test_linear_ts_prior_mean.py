@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import torch
 
-from generative_ts.exp.run_mind_gppvae_quick_compare import DiagLinearTS, LinearTSConfig
+from generative_ts.experiments.real_world.mind.evaluation import DiagLinearTS, LinearTSConfig
 
 
 def test_linear_ts_starts_from_offline_prior_mean() -> None:
@@ -25,4 +25,3 @@ def test_ds_discount_moves_toward_offline_prior_not_zero() -> None:
 
     assert not torch.allclose(after_first, prior_mean)
     assert torch.linalg.vector_norm(policy.mean - prior_mean) < torch.linalg.vector_norm(after_first - prior_mean)
-

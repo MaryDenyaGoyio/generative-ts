@@ -1,6 +1,6 @@
 {
   "model_type": "GP_ADD",
-  "dataset_path": "/home/marydenya/Downloads/generative-ts/generative_ts/dataset/gp_add_data/gp_add_T300_τ₁1_τ₂5_ν²10_σ²ʏ0.1",
+  "dataset_path": "generative_ts/artifacts/saves/datasets/gp_add/gp_add_T300_τ₁1_τ₂5_ν²10_σ²ʏ0.1",
   "model": {},
   "train": {
     "gp_lr": 0.05,
