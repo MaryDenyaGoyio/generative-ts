@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tqdm import tqdm
 
-from generative_ts.analysis.regret.decomposition import run_reg_dec
+from generative_ts.analysis.regret_decomposition.decomposition import run_reg_dec
 from generative_ts.experiments.synthetic.execution import ts_model
 
 

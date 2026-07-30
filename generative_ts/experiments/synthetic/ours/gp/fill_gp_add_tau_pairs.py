@@ -8,8 +8,8 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from generative_ts.analysis.regret.decomposition import run_reg_dec
-from generative_ts.analysis.plotting.bandit import (
+from generative_ts.analysis.regret_decomposition.decomposition import run_reg_dec
+from generative_ts.analysis.plot.bandit import (
     plot_reg_star_dag_vs_reg_dag_pi_by_tau1_tau2_each_lmbd,
     plot_regret_hyp_add,
     plot_tau1_tau2_by_lmbd,

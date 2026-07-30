@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from generative_ts.analysis.regret.decomposition import (
+from generative_ts.analysis.regret_decomposition.decomposition import (
     _cuda_device,
     _eig_decomp_batched,
     _kernel_inverse,

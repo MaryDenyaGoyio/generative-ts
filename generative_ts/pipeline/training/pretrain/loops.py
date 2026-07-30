@@ -19,7 +19,7 @@ from ..logging import (
     write_param_history,
     format_display,
 )
-from generative_ts.analysis.plotting.training import (
+from generative_ts.analysis.plot.training import (
     plot_loss,
     plot_params,
     plot_posterior,

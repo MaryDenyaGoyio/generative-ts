@@ -8,7 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.analysis.plotting.bandit import plot_regret_hyp_add
+from generative_ts.analysis.plot.bandit import plot_regret_hyp_add
 from generative_ts.experiments.synthetic.execution import ts_model
 from generative_ts.paths import PROJECT_ROOT as REPO
 

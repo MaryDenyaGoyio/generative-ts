@@ -47,7 +47,7 @@ chronology of individual experiments.
 
    Information-theoretic quantities, regret decomposition, and reusable
    visualization functions live here. Training diagnostics are visualization
-   code and therefore live under `analysis/plotting/`, even when a training
+   code and therefore live under `analysis/plot/`, even when a training
    loop invokes them. Analysis may consume model and pipeline outputs but does
    not train a model or choose an online action.
 

@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from generative_ts.analysis.regret.decomposition import _reg_dec
+from generative_ts.analysis.regret_decomposition.decomposition import _reg_dec
 from generative_ts.pipeline.bandit.thompson_sampling import thompson_sampling
 from generative_ts.modeling.models.gp import GP_ts
 

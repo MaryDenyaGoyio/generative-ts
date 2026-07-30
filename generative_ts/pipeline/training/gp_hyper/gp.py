@@ -12,7 +12,7 @@ from generative_ts.infrastructure.datasets import (
     resolve_dataset_dir,
 )
 from ..logging import gp_log_pd, gp_update_history
-from generative_ts.analysis.plotting.training import plot_loss, plot_params, plot_posterior
+from generative_ts.analysis.plot.training import plot_loss, plot_params, plot_posterior
 from ..utils import DEVICE
 
 

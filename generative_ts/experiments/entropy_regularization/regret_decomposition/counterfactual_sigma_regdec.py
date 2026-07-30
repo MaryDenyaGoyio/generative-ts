@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from generative_ts.analysis.regret.decomposition import _eig_decomp, _posterior_moments
-from generative_ts.analysis.plotting.bandit import plot_ts
+from generative_ts.analysis.regret_decomposition.decomposition import _eig_decomp, _posterior_moments
+from generative_ts.analysis.plot.bandit import plot_ts
 from generative_ts.modeling.models.gp import GP_ts
 from generative_ts.modeling.models.gp import GP_add_ts
 from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoint
