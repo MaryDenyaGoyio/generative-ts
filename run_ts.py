@@ -23,7 +23,7 @@ from tqdm import tqdm
 
 from generative_ts.analysis.plotting.bandit import plot_regret_hyp, plot_regret_hyp_hyp
 from generative_ts.analysis.regret.decomposition import run_reg_dec
-from generative_ts.pipeline.bandit.execution import ts_model as run_thompson_sampling
+from generative_ts.experiments.synthetic.execution import ts_model as run_thompson_sampling
 
 
 def parse_arguments() -> argparse.Namespace:

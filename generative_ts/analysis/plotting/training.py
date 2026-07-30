@@ -9,7 +9,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 
-from .utils import load_dataset
+from generative_ts.infrastructure.datasets.generated import load_dataset
 
 
 def _ensure_dir(path):

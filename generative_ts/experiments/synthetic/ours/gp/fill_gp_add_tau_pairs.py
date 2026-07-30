@@ -14,8 +14,8 @@ from generative_ts.analysis.plotting.bandit import (
     plot_regret_hyp_add,
     plot_tau1_tau2_by_lmbd,
 )
-from generative_ts.pipeline.bandit.execution import ts_model
-from generative_ts.modeling.processes import generate_dataset
+from generative_ts.experiments.synthetic.execution import ts_model
+from generative_ts.experiments.synthetic.data_generation import generate_dataset
 from generative_ts.pipeline.training.pretrain.run import train_model
 
 

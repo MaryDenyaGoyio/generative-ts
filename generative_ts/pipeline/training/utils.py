@@ -1,45 +1,19 @@
 import json
-import os
 import yaml
 from pathlib import Path
-from typing import Dict, Any, Tuple
+from typing import Dict, Any
 
 import numpy as np
 import torch
 from torch.utils.data import TensorDataset, DataLoader
 
+from generative_ts.infrastructure.datasets.generated import (
+    load_dataset_config,
+    load_latent,
+    load_outcome,
+)
+
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-
-
-def load_dataset(dataset_path=None, Y_test=None, theta_test=None, t_test=None, config=None):
-    if Y_test is None and dataset_path is None:
-        raise ValueError("Either dataset_path or Y_test is required")
-
-    dataset = {}
-    path = Path(dataset_path) if dataset_path else None
-
-    if Y_test is not None:
-        dataset['Y_test'] = Y_test
-    elif path and path.is_dir():
-        dataset['Y_test'] = np.load(path / "outcome_Y.npy")
-    else:
-        return torch.load(dataset_path, weights_only=False)
-
-    if theta_test is not None:
-        dataset['theta_test'] = theta_test
-    elif path and (path / "latent_theta.npy").exists():
-        dataset['theta_test'] = np.load(path / "latent_theta.npy")
-
-    if t_test is not None:
-        dataset['t_test'] = t_test
-
-    if config is not None:
-        dataset['config'] = config
-    elif path and (path / "config.json").exists():
-        with open(path / "config.json", 'r') as f:
-            dataset['config'] = json.load(f)
-
-    return dataset
 
 
 def build_run_name(timestamp: str, model_type: str, model_config: Dict[str, Any], train_config: Dict[str, Any] | None = None, dataset_path: str | None = None) -> str:
@@ -193,18 +167,6 @@ def load_pretrained_model(model_path, config_path, model_type='LS4'):
     return model, config
 
 
-def load_dataset_config(dataset_path: str) -> Dict[str, Any] | None:
-    config_path = os.path.join(dataset_path, "config.json")
-    if not os.path.exists(config_path):
-        return None
-    with open(config_path, 'r') as f:
-        return json.load(f)
-
-
-def load_outcome(dataset_path: str) -> np.ndarray:
-    return np.load(os.path.join(dataset_path, "outcome_Y.npy"))
-
-
 def sample_sequences(Y_N_full: np.ndarray, num_sequences: int) -> np.ndarray:
     if num_sequences > Y_N_full.shape[0]:
         num_sequences = Y_N_full.shape[0]
@@ -262,8 +224,5 @@ def prepare_train_data(dataset_path: str, train_config: Dict[str, Any]):
 
 
 def prepare_eval_data(dataset_path: str, Y_N_full: np.ndarray, dataset_config: Dict[str, Any] | None):
-    try:
-        theta_test_eval = np.load(os.path.join(dataset_path, "latent_theta.npy"))
-    except FileNotFoundError:
-        theta_test_eval = None
+    theta_test_eval = load_latent(dataset_path)
     return Y_N_full, theta_test_eval, dataset_config

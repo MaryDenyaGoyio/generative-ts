@@ -12,7 +12,7 @@ import torch
 
 from generative_ts.pipeline.bandit.thompson_sampling import thompson_sampling
 from generative_ts.modeling.models.gp import GP_ts
-from generative_ts.pipeline.training.utils import load_outcome
+from generative_ts.infrastructure.datasets import load_outcome
 
 
 from generative_ts.paths import PROJECT_ROOT as ROOT

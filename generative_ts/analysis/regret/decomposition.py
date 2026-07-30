@@ -16,6 +16,7 @@ from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoin
 from generative_ts.analysis.information_theoretic.gaussian import (
     one_arm_gaussian_info_metrics,
 )
+from generative_ts.infrastructure.datasets import load_latent, load_outcome
 
 def _cuda_device(gpu_device: str = "cuda") -> torch.device:
     if (not torch.cuda.is_available()) or int(torch.cuda.device_count()) < 1:
@@ -659,8 +660,10 @@ def run_reg_dec(
     if not ts_path.exists():
         raise FileNotFoundError(f"TS result not found: {ts_path} (run run_ts.py first)")
 
-    y_all_DT = np.load(Path(ds_path) / "outcome_Y.npy", mmap_mode="r")
-    theta_star_all_DT = np.load(Path(ds_path) / "latent_theta.npy", mmap_mode="r")
+    y_all_DT = load_outcome(ds_path, mmap_mode="r")
+    theta_star_all_DT = load_latent(ds_path, mmap_mode="r")
+    if theta_star_all_DT is None:
+        raise FileNotFoundError(f"latent trajectory is required for regret decomposition: {ds_path}")
     with np.load(ts_path) as d:
         inst_arr = np.asarray(d["instance_idx"], dtype=int)
         a_pi_all = np.asarray(d["a_pi"], dtype=int) if "a_pi" in d else np.asarray(d["choices"], dtype=int)

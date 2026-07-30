@@ -12,13 +12,14 @@ from generative_ts.modeling.models.gp import AR1_ts
 from generative_ts.modeling.models.gp import GP_ts
 from generative_ts.modeling.models.gp import GP_add_ts
 from generative_ts.modeling.models.gp import GP_rq_ts
-from generative_ts.pipeline.data.paths import resolve_dataset_dir
+from generative_ts.infrastructure.datasets.paths import resolve_dataset_dir
+from generative_ts.infrastructure.datasets import load_latent, load_outcome
 from generative_ts.modeling.models.gpp_vae import GPP_VAE_ts
 from generative_ts.modeling.models.vrnn import VRNN_ts
-from ..training.checkpoint import load_model_from_checkpoint
+from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoint
 from generative_ts.analysis.information_theoretic.gaussian import one_arm_gaussian_info_metrics
 
-from .thompson_sampling import thompson_sampling
+from generative_ts.pipeline.bandit.thompson_sampling import thompson_sampling
 
 
 def ts_model(
@@ -154,8 +155,10 @@ def ts_model(
             family_hints=("gp", "gp_add", "gp_rq", "gp_matern", "ar1"),
         )
 
-    y_all = np.load(data_dir / "outcome_Y.npy")
-    theta_all = np.load(data_dir / "latent_theta.npy")
+    y_all = load_outcome(data_dir)
+    theta_all = load_latent(data_dir)
+    if theta_all is None:
+        raise FileNotFoundError(f"latent trajectory is required for synthetic evaluation: {data_dir}")
     if isinstance(instance_indices, int):
         instance_indices = [instance_indices]
     elif instance_indices is None:

@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from generative_ts.analysis.plotting.bandit import plot_regret_hyp
-from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.experiments.synthetic.execution import ts_model
 from generative_ts.paths import PROJECT_ROOT as REPO
 
 

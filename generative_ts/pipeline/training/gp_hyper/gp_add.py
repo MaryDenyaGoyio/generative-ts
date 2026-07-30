@@ -7,7 +7,7 @@ from tqdm import tqdm
 
 from . import gp as gp_base
 from ..logging import gp_update_history
-from ..plotting import plot_loss, plot_params, plot_posterior
+from generative_ts.analysis.plotting.training import plot_loss, plot_params, plot_posterior
 from ..utils import DEVICE
 
 

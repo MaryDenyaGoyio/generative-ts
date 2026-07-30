@@ -6,8 +6,13 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
+from generative_ts.infrastructure.datasets import (
+    load_dataset_config,
+    load_outcome,
+    resolve_dataset_dir,
+)
 from ..logging import gp_log_pd, gp_update_history
-from ..plotting import plot_loss, plot_params, plot_posterior
+from generative_ts.analysis.plotting.training import plot_loss, plot_params, plot_posterior
 from ..utils import DEVICE
 
 
@@ -56,18 +61,16 @@ def _gp_kernel_terms(t, sigma_f, init, ones, eye, cfg, epoch, pd_log_path):
 
 
 def _gp_load_data(dataset_path, train_config):
-    data_dir = dataset_path
-    if not os.path.exists(data_dir):
-        candidate = os.path.join("generative_ts", dataset_path)
-        if os.path.exists(candidate):
-            data_dir = candidate
-    if not os.path.exists(data_dir):
-        raise FileNotFoundError(f"dataset_path not found: {dataset_path}")
+    data_dir = resolve_dataset_dir(
+        dataset_path,
+        family_hints=("gp", "gp_add", "gp_rq", "gp_matern"),
+    )
+    dataset_config = load_dataset_config(data_dir)
+    if dataset_config is None or "data" not in dataset_config:
+        raise KeyError(f"dataset config at {data_dir} must contain a 'data' section")
+    data_cfg = dataset_config["data"]
 
-    with open(os.path.join(data_dir, "config.json"), "r") as f:
-        data_cfg = json.load(f)["data"]
-
-    Y = np.load(os.path.join(data_dir, "outcome_Y.npy"))
+    Y = load_outcome(data_dir)
     Y = torch.from_numpy(Y).float().to(DEVICE)
     Y = Y[..., 0]
     N, T = Y.shape

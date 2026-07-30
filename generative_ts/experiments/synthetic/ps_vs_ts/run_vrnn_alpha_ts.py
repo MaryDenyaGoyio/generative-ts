@@ -7,7 +7,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.experiments.synthetic.execution import ts_model
 from generative_ts.modeling.processes import AR1
 
 

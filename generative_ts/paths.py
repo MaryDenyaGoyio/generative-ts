@@ -3,9 +3,10 @@
 Path ownership follows the five package areas:
 
 - reusable probability code lives under ``modeling/``;
-- data ingestion, training, and bandit execution live under ``pipeline/``;
+- generic training and bandit execution contracts live under ``pipeline/``;
 - information, regret, and visualization diagnostics live under ``analysis/``;
-- runnable studies live under ``experiments/``;
+- dataset-specific interpretation and runnable studies live under
+  ``experiments/``;
 - configuration, generated outputs, tests, and upstream checkouts live under
   ``infrastructure/``.
 

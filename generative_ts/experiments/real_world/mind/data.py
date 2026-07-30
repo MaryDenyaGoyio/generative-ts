@@ -1,3 +1,10 @@
+"""MIND-specific construction of the empirical bandit environment.
+
+Feature maps, history truncation, candidate subsampling, and the synthetic
+logging action defined here are experimental assumptions, not generic data
+pipeline behavior.
+"""
+
 from __future__ import annotations
 
 import json

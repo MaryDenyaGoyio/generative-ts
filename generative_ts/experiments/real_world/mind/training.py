@@ -24,13 +24,13 @@ LIVE_DIR = ARTIFACT_SAVES_ROOT / "MIND_GPPVAE_BANDIT" / "_latest"
 
 
 
-from generative_ts.pipeline.data.real_world.mind import (
+from generative_ts.experiments.real_world.mind.data import (
     MINDRoundDataset,
     MINDWindowDataset,
     build_mind_bandit_bundle,
     bundle_summary,
 )
-from generative_ts.pipeline.bandit.mind import MINDGPPVAEBandit
+from generative_ts.experiments.real_world.mind.modeling import MINDGPPVAEBandit
 
 
 def _set_seed(seed: int) -> None:

@@ -34,7 +34,7 @@ from generative_ts.pipeline.bandit.baselines import (  # noqa: E402
     TSGenAgent,
     BetaPrior,
 )
-from generative_ts.pipeline.data.real_world.mind import (  # noqa: E402
+from generative_ts.experiments.real_world.mind.data import (  # noqa: E402
     MINDRoundBundle,
     build_mind_bandit_bundle,
     bundle_summary,

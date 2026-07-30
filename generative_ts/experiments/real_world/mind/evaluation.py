@@ -27,14 +27,14 @@ from generative_ts.paths import PROJECT_ROOT
 
 
 
-from generative_ts.pipeline.data.real_world.mind import (  # noqa: E402
+from generative_ts.experiments.real_world.mind.data import (  # noqa: E402
     MINDRoundBundle,
     MINDRoundDataset,
     MINDWindowDataset,
     build_mind_bandit_bundle,
     bundle_summary,
 )
-from generative_ts.pipeline.bandit.mind import MINDGPPVAEBandit  # noqa: E402
+from generative_ts.experiments.real_world.mind.modeling import MINDGPPVAEBandit  # noqa: E402
 
 
 def _require_cuda() -> torch.device:

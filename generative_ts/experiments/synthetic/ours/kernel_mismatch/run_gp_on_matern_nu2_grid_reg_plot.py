@@ -9,8 +9,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.pipeline.bandit.execution import ts_model
-from generative_ts.modeling.processes import generate_dataset
+from generative_ts.experiments.synthetic.execution import ts_model
+from generative_ts.experiments.synthetic.data_generation import generate_dataset
 from generative_ts.pipeline.training.pretrain.run import train_model
 
 

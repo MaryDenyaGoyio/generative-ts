@@ -3,16 +3,15 @@ from typing import Dict, Tuple
 import numpy as np
 import torch
 import torch.nn as nn
-import matplotlib.pyplot as plt
-from datetime import datetime
 
+from generative_ts.infrastructure.diagnostics import (
+    record_matrix_failure,
+    save_matrix_snapshot,
+)
 from ..base import BanditPosteriorModel
 from generative_ts.infrastructure.external import require_external_repository
-from generative_ts.paths import PLOTS_ROOT
 
 REPO_ROOT = require_external_repository("GP-VAE", import_subdirs=(".", "lib"))
-PLOT_DIR = PLOTS_ROOT
-PLOT_DIR.mkdir(parents=True, exist_ok=True)
 LIB_DIR = REPO_ROOT / "lib"
 
 try:
@@ -64,30 +63,13 @@ if _ORIG_MAKE_CNN is not None and not getattr(nn_utils.make_cnn, "_ts_wrapped", 
 
 
 def _ts_log_precision_failure(precision_matrix: np.ndarray, reason: str, case: str) -> None:
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    npy_path = PLOT_DIR / f"gpvae_precision_failure_{timestamp}.npy"
-    png_path = PLOT_DIR / f"gpvae_precision_failure_{timestamp}.png"
-    np.save(npy_path, precision_matrix)
-    plt.figure(figsize=(6, 5))
-    plt.imshow(precision_matrix, cmap="viridis")
-    plt.colorbar()
-    plt.title("GPVAE $B^T B$ (failure)")
-    plt.tight_layout()
-    plt.savefig(png_path, dpi=150)
-    plt.close()
-    banner = [
-        "",
-        "=" * 72,
-        "[GPVAE] precision failure detected",
-        f"Case        : {case}",
-        f"Reason      : {reason}",
-        f"Matrix shape: {precision_matrix.shape}",
-        f"Numpy dump  : {npy_path}",
-        f"Heatmap     : {png_path}",
-        "=" * 72,
-        "",
-    ]
-    print("\n".join(banner))
+    record_matrix_failure(
+        precision_matrix,
+        reason=reason,
+        case=case,
+        stem="gpvae_precision_failure",
+        title="GPVAE precision failure",
+    )
 
 
 def _ts_process_precision(encoder, mapped_covar_proc: tf.Tensor) -> None:
@@ -133,7 +115,7 @@ def _ts_process_precision(encoder, mapped_covar_proc: tf.Tensor) -> None:
         return
 
     if not getattr(encoder, "_ts_saved_precision", False):
-        np.save(PLOT_DIR / "gpvae_encoder_precision.npy", precision_matrix)
+        save_matrix_snapshot(precision_matrix, "gpvae_encoder_precision.npy")
         encoder._ts_saved_precision = True
 
     try:
@@ -149,7 +131,7 @@ def _ts_process_precision(encoder, mapped_covar_proc: tf.Tensor) -> None:
         return
 
     if not getattr(encoder, "_ts_saved_covariance", False):
-        np.save(PLOT_DIR / "gpvae_encoder_covariance.npy", covariance_matrix)
+        save_matrix_snapshot(covariance_matrix, "gpvae_encoder_covariance.npy")
         encoder._ts_saved_covariance = True
 
 

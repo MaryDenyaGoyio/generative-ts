@@ -1,3 +1,5 @@
+"""oracle-model-matched B.2.2 toy diagnostic using true transition parameters."""
+
 from __future__ import annotations
 from generative_ts.paths import SAVES_ROOT as ARTIFACT_SAVES_ROOT
 

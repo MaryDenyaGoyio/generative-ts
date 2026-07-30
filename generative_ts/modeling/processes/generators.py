@@ -1,16 +1,9 @@
 import numpy as np
-import torch
-import json
-from pathlib import Path
 
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, ConstantKernel as C
 
 from typing import Tuple, Dict
-
-from generative_ts.paths import DATASETS_ROOT
-
-DATASET_ARTIFACT_ROOT = DATASETS_ROOT
 
 
 class GP():
@@ -260,97 +253,3 @@ class AR1():
                 "sigma": self.sigma
             }
         )
-
-
-def generate_dataset(config_path, n_samples=10000, save_dir=None, process='gp'):
-
-    with open(config_path, 'r') as f:   config = json.load(f)
-    data_config = config['data']
-    process = str(config.get("process", process)).lower()
-
-    # set dir
-    def _fmt_val(v: float) -> str:
-        return str(int(v)) if float(v).is_integer() else f"{v:g}"
-
-    if process == 'gp':
-        generator = GP(**data_config)
-        sigma2 = data_config.get("sigma2_Y")
-        if sigma2 is None:
-            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
-        nu2 = float(data_config['v']) ** 2
-        config_str = f"T{_fmt_val(data_config['T'])}_τ{_fmt_val(data_config['tau'])}_ν²{_fmt_val(nu2)}_σ²ʏ{_fmt_val(sigma2)}"
-    elif process == 'gp_add':
-        generator = GP_ADD(**data_config)
-        sigma2 = data_config.get("sigma2_Y")
-        if sigma2 is None:
-            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
-        nu2 = float(data_config['v']) ** 2
-        config_str = (
-            f"T{_fmt_val(data_config['T'])}_τ₁{_fmt_val(data_config['tau1'])}"
-            f"_τ₂{_fmt_val(data_config['tau2'])}_ν²{_fmt_val(nu2)}_σ²ʏ{_fmt_val(sigma2)}"
-        )
-    elif process == 'gp_rq':
-        generator = GP_RQ(**data_config)
-        sigma2 = data_config.get("sigma2_Y")
-        if sigma2 is None:
-            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
-        nu2 = float(data_config['v']) ** 2
-        config_str = (
-            f"T{_fmt_val(data_config['T'])}_τ{_fmt_val(data_config['tau'])}"
-            f"_α{_fmt_val(data_config['alpha'])}_ν²{_fmt_val(nu2)}_σ²ʏ{_fmt_val(sigma2)}"
-        )
-    elif process == 'gp_matern':
-        generator = GP_MATERN(**data_config)
-        sigma2 = data_config.get("sigma2_Y")
-        if sigma2 is None:
-            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
-        nu2 = float(data_config['v']) ** 2
-        config_str = (
-            f"T{_fmt_val(data_config['T'])}_τ{_fmt_val(data_config['tau'])}"
-            f"_β{_fmt_val(data_config['beta'])}_ν²{_fmt_val(nu2)}_σ²ʏ{_fmt_val(sigma2)}"
-        )
-    elif process == 'ar1':
-        generator = AR1(**data_config)
-        sigma2 = data_config.get("sigma2_Y")
-        if sigma2 is None:
-            sigma2 = float(data_config.get("std_Y", 1.0)) ** 2
-        sigma2_state = float(data_config['sigma']) ** 2
-        config_str = f"T{_fmt_val(data_config['T'])}_φ{_fmt_val(data_config['phi'])}_σ²{_fmt_val(sigma2_state)}_σ²ʏ{_fmt_val(sigma2)}"
-    else:
-        raise ValueError(f"Unsupported process: {process}")
-    
-    family = process.lower()
-    default_dir = DATASET_ARTIFACT_ROOT / family / f"{family}_samples_{config_str}"
-
-    if save_dir is None:
-        save_dir = default_dir
-    else:
-        save_dir = Path(save_dir)
-
-    save_dir.mkdir(parents=True, exist_ok=True)
-
-    # generate data
-    Y_batch, theta_batch, _ = generator.data(n_samples=n_samples)
-
-    samples_Y, samples_theta = np.asarray(Y_batch), np.asarray(theta_batch)
-
-    np.save(save_dir / "outcome_Y.npy", samples_Y)
-    np.save(save_dir / "latent_theta.npy", samples_theta)
-
-    with open(save_dir / "config.json", 'w') as f:
-        json.dump(config, f, indent=2)
-
-    return save_dir, samples_Y, samples_theta
-
-
-
-if __name__ == "__main__":
-    import sys
-    
-    dataset_dir, samples_Y, samples_theta = generate_dataset(
-        Path(sys.argv[1]),
-        n_samples=int(sys.argv[2]),
-        process=sys.argv[3]
-    )
-    print(f"Dataset saved to: {dataset_dir}")
-    print(f"Y shape: {samples_Y.shape}, theta shape: {samples_theta.shape}")

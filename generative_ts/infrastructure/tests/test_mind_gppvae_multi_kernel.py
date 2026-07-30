@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import torch
 
-from generative_ts.pipeline.bandit.mind import MINDGPPVAEBandit
+from generative_ts.experiments.real_world.mind.modeling import MINDGPPVAEBandit
 
 
 def test_mind_gppvae_prior_has_per_latent_multi_kernel_parameters() -> None:

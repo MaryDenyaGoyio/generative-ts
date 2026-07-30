@@ -1,3 +1,5 @@
+"""Oracle-model-matched B.2.2 diagnostic using the true transition law."""
+
 from __future__ import annotations
 from generative_ts.paths import PLOTS_ROOT as ARTIFACT_PLOTS_ROOT
 
@@ -358,7 +360,7 @@ def main() -> None:
         )
 
     summary = {
-        "experiment_kind": "oracle/model-matched diagnostic, not a fair learned-model baseline comparison",
+        "experiment_kind": "oracle-model-matched diagnostic, not a fair learned-model baseline comparison",
         "source": {
             "pdf": str(PROJECT_ROOT / "paper" / "260605_ko.pdf"),
             "tex": str(PROJECT_ROOT / "paper" / "260605" / "260605_ko.tex"),

@@ -10,7 +10,7 @@ import numpy as np
 from tqdm import tqdm
 
 from generative_ts.analysis.regret.decomposition import run_reg_dec
-from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.experiments.synthetic.execution import ts_model
 
 
 from generative_ts.paths import PROJECT_ROOT
