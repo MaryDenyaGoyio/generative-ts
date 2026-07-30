@@ -24,13 +24,8 @@ class GP_ts(BanditPosteriorModel):
         self.sigma_Y = float(np.sqrt(self.sigma2_Y))
         self.sigma_f = data_cfg["sigma_f"]
         self.typ = 'data'
-
-    @staticmethod
-    def _safe_solve(mat, rhs):
-        try:    return np.linalg.solve(mat, rhs)
-        except np.linalg.LinAlgError:
-            ridge = 1e-8 * np.eye(mat.shape[0], dtype=mat.dtype)
-            return np.linalg.solve(mat + ridge, rhs)
+        self._obs_cache = {}
+        self._static_cache = {}
 
     def _kernel(self, t1, t2=None):
         t1 = np.atleast_1d(t1).astype(float)
@@ -38,71 +33,262 @@ class GP_ts(BanditPosteriorModel):
         diff = t1[:, None] - t2[None, :]
         return (self.sigma_f ** 2) * np.exp(-0.5 * diff ** 2 / (self.tau ** 2))
 
-    def posterior(self, Y_given, T, N=20, mask=None, verbose=0):
-        '''
-        θ_t | Y_M ~ N( μ_t, Σ_t )
+    @staticmethod
+    def _chol_psd(mat, jitter=1e-8, max_tries=8):
+        eye = np.eye(mat.shape[0], dtype=float)
+        for i in range(max_tries):
+            try:
+                return np.linalg.cholesky(mat + (jitter * (10 ** i)) * eye)
+            except np.linalg.LinAlgError:
+                pass
+        raise np.linalg.LinAlgError("Cholesky failed")
 
-        General form (handles both prefix Y_1:T_0 and arbitrary mask M):
-        - mask=None → M = {0, 1, ..., T_0-1} (prefix, original behavior)
-        - mask=[...] → M = arbitrary indices
+    def reset_kernel(self, cache_key=None):
+        if cache_key is None:
+            self._obs_cache = {}
+        else:
+            self._obs_cache.pop(cache_key, None)
 
-        μ_t = K_(1:T),M (K_M,M + r I)^{-1} y_M
-        Σ_t = K_(1:T),(1:T) - K_(1:T),M (K_M,M + r I)^{-1} K_M,(1:T)
+    def _get_static_kernel(self, T):
+        T = int(T)
+        hit = self._static_cache.get(T)
+        if hit is not None:
+            return hit
+        idx = np.arange(T, dtype=int)
+        K = self._kernel(idx) + (self.v ** 2) * np.ones((T, T))
+        C = K + self.sigma2_Y * np.eye(T)
+        slot = {
+            "idx": idx,
+            "y": None,
+            "K": K,
+            "C": C,
+            "L": self._chol_psd(C),
+        }
+        self._static_cache[T] = slot
+        return slot
 
-        where K includes fixed variance: K + v^2 11^T
-        '''
-        Y_arr = Y_given.detach().cpu().numpy().reshape(-1) if isinstance(Y_given, torch.Tensor) else np.asarray(Y_given).reshape(-1)
+    def _update_local_kernel(self, cache_key, idx, y):
+        key = "__default__" if cache_key is None else cache_key
+        slot = self._obs_cache.get(
+            key,
+            {
+                "idx": np.array([], dtype=int),
+                "y": np.array([], dtype=float),
+                "K": None,
+                "C": None,
+                "L": None,
+            },
+        )
+        i_old, y_old, L_old = slot["idx"], slot["y"], slot["L"]
 
-        # Parse mask
+        if idx.size == 0:
+            slot = {
+                "idx": idx,
+                "y": y,
+                "K": np.zeros((0, 0)),
+                "C": np.zeros((0, 0)),
+                "L": None,
+            }
+            self._obs_cache[key] = slot
+            return slot
+
+        keep_prefix = (
+            i_old.size <= idx.size
+            and np.array_equal(i_old, idx[: i_old.size])
+            and np.array_equal(y_old, y[: i_old.size])
+            and L_old is not None
+        )
+        if not keep_prefix:
+            K = self._kernel(idx) + (self.v ** 2) * np.ones((idx.size, idx.size))
+            C = K + self.sigma2_Y * np.eye(idx.size)
+            slot = {
+                "idx": idx.copy(),
+                "y": y.copy(),
+                "K": K,
+                "C": C,
+                "L": self._chol_psd(C),
+            }
+            self._obs_cache[key] = slot
+            return slot
+
+        if idx.size > i_old.size:
+            i_new, y_new = i_old.copy(), y_old.copy()
+            L_new = L_old.copy()
+            for t_new, y_t in zip(idx[i_old.size :], y[i_old.size :]):
+                if i_new.size == 0:
+                    k_nn = float(
+                        self._kernel([t_new], [t_new])[0, 0]
+                        + self.v ** 2
+                        + self.sigma2_Y
+                    )
+                    i_new = np.array([t_new], dtype=int)
+                    y_new = np.array([y_t], dtype=float)
+                    L_new = np.array([[np.sqrt(max(k_nn, 1e-12))]], dtype=float)
+                    continue
+                k_col = self._kernel(i_new, [t_new]).reshape(-1) + self.v ** 2
+                k_nn = float(
+                    self._kernel([t_new], [t_new])[0, 0]
+                    + self.v ** 2
+                    + self.sigma2_Y
+                )
+                v = np.linalg.solve(L_new, k_col)
+                diag = k_nn - float(v @ v)
+                if diag <= 1e-12:
+                    i_new = np.append(i_new, t_new)
+                    y_new = np.append(y_new, y_t)
+                    K = self._kernel(i_new) + (self.v ** 2) * np.ones(
+                        (i_new.size, i_new.size)
+                    )
+                    C = K + self.sigma2_Y * np.eye(i_new.size)
+                    L_new = self._chol_psd(C)
+                    continue
+                L_ext = np.zeros(
+                    (i_new.size + 1, i_new.size + 1),
+                    dtype=float,
+                )
+                L_ext[:-1, :-1] = L_new
+                L_ext[-1, :-1] = v
+                L_ext[-1, -1] = np.sqrt(diag)
+                i_new = np.append(i_new, t_new)
+                y_new = np.append(y_new, y_t)
+                L_new = L_ext
+            i_old, y_old, L_old = i_new, y_new, L_new
+
+        K = self._kernel(i_old) + (self.v ** 2) * np.ones(
+            (i_old.size, i_old.size)
+        )
+        C = K + self.sigma2_Y * np.eye(i_old.size)
+        slot = {
+            "idx": i_old,
+            "y": y_old,
+            "K": K,
+            "C": C,
+            "L": L_old,
+        }
+        self._obs_cache[key] = slot
+        return slot
+
+    def posterior(
+        self,
+        Y_given,
+        T,
+        N=20,
+        mask=None,
+        verbose=0,
+        mode="static",
+        cache_key=None,
+        target_t=None,
+    ):
+        """Compute the exact GP posterior under arbitrary observed indices.
+
+        The prior covariance is ``K_rbf + v^2 11^T`` and the observation
+        covariance on an observed set M is ``C_MM = K_MM + sigma_y^2 I``.
+        """
+        _ = verbose
+        y = (
+            Y_given.detach().cpu().numpy().reshape(-1)
+            if isinstance(Y_given, torch.Tensor)
+            else np.asarray(Y_given).reshape(-1)
+        )
         if mask is None:
-            # Original mode: prefix Y_1:T_0
-            M_idx = np.arange(len(Y_arr))
+            idx = np.arange(y.size, dtype=int)
         else:
-            # Masked mode
             mask_arr = np.asarray(mask)
-            M_idx = np.where(mask_arr)[0] if mask_arr.dtype == bool else mask_arr
+            idx = (
+                np.where(mask_arr)[0]
+                if mask_arr.dtype == bool
+                else np.asarray(mask_arr, dtype=int)
+            )
+        if y.size != idx.size:
+            raise ValueError(f"y_obs length {y.size} != mask size {idx.size}")
 
-        y_M = Y_arr
-        if len(y_M) != len(M_idx):
-            raise ValueError(f"y_obs length {len(y_M)} != mask size {len(M_idx)}")
-
-        time_T = np.arange(T)
-        time_M = M_idx
-
-        if len(M_idx) == 0:
-            # Prior only
-            K_TT = self._kernel(time_T) + (self.v ** 2) * np.ones((T, T))
-            theta_mean = np.zeros(T)
-            theta_cov = K_TT
+        T = int(T)
+        if mode == "local":
+            obs = self._update_local_kernel(cache_key, idx, y)
         else:
-            # K_M,M + r I
-            K_MM = self._kernel(time_M) + (self.v ** 2) * np.ones((len(M_idx), len(M_idx))) + self.sigma2_Y * np.eye(len(M_idx))
+            static = self._get_static_kernel(T)
+            if idx.size == T and np.array_equal(idx, static["idx"]):
+                obs = {
+                    "idx": idx,
+                    "y": y,
+                    "K": static["K"],
+                    "C": static["C"],
+                    "L": static["L"],
+                }
+            elif idx.size == 0:
+                obs = {
+                    "idx": idx,
+                    "y": y,
+                    "K": np.zeros((0, 0)),
+                    "C": np.zeros((0, 0)),
+                    "L": None,
+                }
+            else:
+                K = static["K"][np.ix_(idx, idx)]
+                C = K + self.sigma2_Y * np.eye(idx.size)
+                obs = {
+                    "idx": idx,
+                    "y": y,
+                    "K": K,
+                    "C": C,
+                    "L": self._chol_psd(C),
+                }
 
-            # K_(1:T),M + v 1
-            K_TM = self._kernel(time_T, time_M) + (self.v ** 2) * np.ones((T, len(M_idx)))
+        if target_t is not None:
+            t = int(target_t)
+            k_tt = float(self._kernel([t], [t])[0, 0] + self.v ** 2)
+            if obs["idx"].size == 0:
+                return {"z_mean_t": 0.0, "z_var_t": k_tt}
+            k_tM = self._kernel([t], obs["idx"]).reshape(-1) + self.v ** 2
+            alpha = np.linalg.solve(
+                obs["L"].T,
+                np.linalg.solve(obs["L"], obs["y"]),
+            )
+            solved = np.linalg.solve(obs["L"], k_tM)
+            return {
+                "z_mean_t": float(k_tM @ alpha),
+                "z_var_t": max(float(k_tt - solved @ solved), 1e-12),
+            }
 
-            # K_(1:T),(1:T) + v 11^T
-            K_TT = self._kernel(time_T) + (self.v ** 2) * np.ones((T, T))
+        K_TT = self._get_static_kernel(T)["K"]
+        if obs["idx"].size == 0:
+            theta_mean = np.zeros(T, dtype=float)
+            theta_cov = K_TT.copy()
+        else:
+            K_TM = K_TT[:, obs["idx"]]
+            alpha = np.linalg.solve(
+                obs["L"].T,
+                np.linalg.solve(obs["L"], obs["y"]),
+            )
+            theta_mean = (K_TM @ alpha.reshape(-1, 1)).ravel()
+            solved = np.linalg.solve(obs["L"], K_TM.T)
+            theta_cov = K_TT - solved.T @ solved
 
-            # μ = K_TM (K_MM)^{-1} y_M
-            theta_mean = (K_TM @ self._safe_solve(K_MM, y_M.reshape(-1, 1))).ravel()
-
-            # Σ = K_TT - K_TM K_MM^{-1} K_MT
-            theta_cov = K_TT - K_TM @ self._safe_solve(K_MM, K_TM.T)
-
-        # Sample θ ~ N(μ, Σ)
-        theta_samples = np.random.multivariate_normal(theta_mean, theta_cov, N)
-        mu_samples = theta_samples
-        mu_std = mu_samples.std(axis=0, ddof=0)
-
-        # Sample y ~ N(θ, σ_Y^2)
-        y_samples = np.random.normal(theta_samples, self.sigma_Y, theta_samples.shape)
+        theta_cov = 0.5 * (theta_cov + theta_cov.T)
+        z_std = np.sqrt(np.clip(np.diag(theta_cov), 1e-12, None))
+        if N is None or int(N) <= 0:
+            theta_samples = np.zeros((0, T), dtype=float)
+            y_samples = np.zeros((0, T), dtype=float)
+            mu_std = np.zeros(T, dtype=float)
+        else:
+            theta_samples = np.random.multivariate_normal(
+                theta_mean,
+                theta_cov,
+                int(N),
+            )
+            y_samples = np.random.normal(
+                theta_samples,
+                self.sigma_Y,
+                theta_samples.shape,
+            )
+            mu_std = theta_samples.std(axis=0, ddof=0)
 
         return {
             "z_mean": theta_mean,
-            "z_std": np.sqrt(np.diag(theta_cov)),
+            "z_std": z_std,
+            "z_cov": theta_cov,
             "z_samples": theta_samples,
-            "mu_samples": mu_samples,
+            "mu_samples": theta_samples,
             "mu_std": mu_std,
             "x_sigma": np.full((T, 1), self.sigma_Y),
             "x_samples": y_samples[:, :, None],
@@ -110,14 +296,33 @@ class GP_ts(BanditPosteriorModel):
             "var_samples": np.diag(theta_cov).reshape(-1, 1),
         }
 
-    def sample_z_t(self, Y_given, t_now, mask=None, n_samples=1):
-        post = self.posterior(Y_given, T=t_now + 1, N=n_samples, mask=mask)
-        z_samples = post.get('z_samples')
-        if z_samples is None:
-            raise KeyError("posterior must return 'z_samples'")
-        if z_samples.ndim == 2:
-            return z_samples[:, t_now].reshape(-1, 1)
-        return z_samples[:, t_now]
+    def sample_z_t(
+        self,
+        Y_given,
+        t_now,
+        mask=None,
+        n_samples=1,
+        mode="static",
+        cache_key=None,
+    ):
+        post_t = self.posterior(
+            Y_given,
+            T=t_now + 1,
+            N=0,
+            mask=mask,
+            mode=mode,
+            cache_key=cache_key,
+            target_t=t_now,
+        )
+        mean_t = float(post_t["z_mean_t"])
+        var_t = float(post_t["z_var_t"])
+        ns = int(n_samples)
+        sigma_t = float(np.sqrt(var_t))
+        return {
+            "z": np.random.normal(mean_t, sigma_t, ns).reshape(-1, 1),
+            "mu": np.full((ns, 1), mean_t, dtype=float),
+            "sigma": np.full((ns, 1), sigma_t, dtype=float),
+        }
 
     def log_likelihood(self, Y, mean=None, mask=None, jitter=1e-8):
         y = np.asarray(Y).reshape(-1)
