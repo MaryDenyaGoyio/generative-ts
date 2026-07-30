@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from generative_ts.paths import PROJECT_ROOT
 
-from generative_ts.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
+from generative_ts.methods.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
 from generative_ts.experiments.synthetic.ps_vs_ts.framework_strength.experiments import (
     AR1LinearEnv,
     DiscountedGaussianTS,
@@ -26,8 +26,8 @@ from generative_ts.experiments.synthetic.ps_vs_ts.framework_strength.experiments
     StructuredGPNonlinearEnv,
 )
 from generative_ts.experiments.synthetic.ps_vs_ts.run_periodic_forgetting import PeriodicCondition, PeriodicLatentBanditEnv
-from generative_ts.models.gpp_vae.bandit import SpectralGPPVAEBandit, SpectralGPPVAETSAgent
-from generative_ts.models.gpp_vae.spectral_gaussian_latent import SpectralGaussianLatentModel, SpectralGaussianLatentTSAgent
+from generative_ts.modeling.models.gpp_vae.bandit import SpectralGPPVAEBandit, SpectralGPPVAETSAgent
+from generative_ts.modeling.models.gpp_vae.spectral_gaussian_latent import SpectralGaussianLatentModel, SpectralGaussianLatentTSAgent
 
 
 @dataclass(frozen=True)

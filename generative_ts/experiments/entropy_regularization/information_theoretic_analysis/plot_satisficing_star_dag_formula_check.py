@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from generative_ts.entropy_regularization.regret import (
+from generative_ts.methods.entropy_regularization.regret import (
     _cuda_device,
     _eig_decomp_batched,
     _kernel_inverse,

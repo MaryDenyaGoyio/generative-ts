@@ -10,8 +10,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from generative_ts.training.checkpoint import load_model_from_checkpoint
-from generative_ts.training.utils import load_outcome
+from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoint
+from generative_ts.pipeline.training.utils import load_outcome
 
 
 from generative_ts.paths import PROJECT_ROOT as ROOT

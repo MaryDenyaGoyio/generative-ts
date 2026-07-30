@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from generative_ts.bandit.thompson_sampling import _thompson_sampling_gp_gpu
+from generative_ts.pipeline.bandit.thompson_sampling import _thompson_sampling_gp_gpu
 
 
 from generative_ts.paths import PROJECT_ROOT

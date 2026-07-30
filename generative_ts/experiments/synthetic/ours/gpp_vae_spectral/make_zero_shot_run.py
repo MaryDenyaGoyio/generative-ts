@@ -8,7 +8,7 @@ from pathlib import Path
 
 import torch
 
-from generative_ts.models.gpp_vae import GPP_VAE_ts
+from generative_ts.modeling.models.gpp_vae import GPP_VAE_ts
 
 
 from generative_ts.paths import PROJECT_ROOT

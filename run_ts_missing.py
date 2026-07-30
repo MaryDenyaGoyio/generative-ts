@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import torch
 
-from generative_ts.bandit.execution import ts_model as run_thompson_sampling
+from generative_ts.pipeline.bandit.execution import ts_model as run_thompson_sampling
 from generative_ts.paths import PLOTS_ROOT
 
 

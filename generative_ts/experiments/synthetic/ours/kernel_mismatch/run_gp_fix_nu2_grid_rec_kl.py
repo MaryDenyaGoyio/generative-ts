@@ -12,9 +12,9 @@ import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.bandit.execution import ts_model
-from generative_ts.data.synthetic import generate_dataset
-from generative_ts.training.pretrain.loops import train_gp
+from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.modeling.data.synthetic import generate_dataset
+from generative_ts.pipeline.training.pretrain.loops import train_gp
 
 
 from generative_ts.paths import PROJECT_ROOT

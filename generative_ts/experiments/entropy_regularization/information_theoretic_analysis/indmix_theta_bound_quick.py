@@ -9,9 +9,9 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from generative_ts.entropy_regularization.regret import _reg_dec
-from generative_ts.bandit.thompson_sampling import thompson_sampling
-from generative_ts.models.gp import GP_ts
+from generative_ts.methods.entropy_regularization.regret import _reg_dec
+from generative_ts.pipeline.bandit.thompson_sampling import thompson_sampling
+from generative_ts.modeling.models.gp import GP_ts
 from generative_ts.experiments.entropy_regularization.regret_decomposition.dec_indmix_quick import RESULT_JSON, OUT_DIR, model_from_row, sample_paths
 
 

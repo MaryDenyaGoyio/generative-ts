@@ -6,8 +6,8 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from generative_ts.data.synthetic import generate_dataset
-from generative_ts.training.pretrain.run import train_model
+from generative_ts.modeling.data.synthetic import generate_dataset
+from generative_ts.pipeline.training.pretrain.run import train_model
 
 
 from generative_ts.paths import PROJECT_ROOT

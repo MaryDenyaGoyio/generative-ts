@@ -90,7 +90,7 @@ def parse_arguments() -> argparse.Namespace:
 
 # ---------------- Resume ----------------
 def prepare_resume(checkpoint_name: str):
-    from generative_ts.training.checkpoint import load_model_from_checkpoint
+    from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoint
     ckpt_path = resolve_path(checkpoint_name, base=SAVES_ROOT, fuzzy=True)
 
     if not ckpt_path.exists():
@@ -138,7 +138,7 @@ def prepare_new(config_name: str, args: argparse.Namespace):
 
     if not config_path.exists() or not config_path.is_file():
         if config_path and str(config_path) != ".":    print(f"Config file not found: {config_path}")
-        config_dir = Path('generative_ts/config')
+        config_dir = Path('generative_ts/infrastructure/config')
         if config_dir.exists():
             candidates = sorted(config_dir.glob('*.json'))
             if not candidates:
@@ -187,7 +187,7 @@ def _select_from_list(title: str, options: list[str]) -> str:
 
 
 def prepare_interactive():
-    config_dir = Path('generative_ts/config')
+    config_dir = Path('generative_ts/infrastructure/config')
     if not config_dir.exists():
         print("Config directory not found.")
         sys.exit(1)
@@ -591,7 +591,7 @@ def _ensure_gp_dataset(
     if (ds / "config.json").exists() and (ds / "outcome_Y.npy").exists() and (ds / "latent_theta.npy").exists():
         return ds, False
 
-    from generative_ts.data.synthetic import GP
+    from generative_ts.modeling.data.synthetic import GP
 
     dataset_root.mkdir(parents=True, exist_ok=True)
     ds.mkdir(parents=True, exist_ok=True)
@@ -629,7 +629,7 @@ def _ensure_gp_add_dataset(
     if (ds / "config.json").exists() and (ds / "outcome_Y.npy").exists() and (ds / "latent_theta.npy").exists():
         return ds, False
 
-    from generative_ts.data.synthetic import GP_ADD
+    from generative_ts.modeling.data.synthetic import GP_ADD
 
     dataset_root.mkdir(parents=True, exist_ok=True)
     ds.mkdir(parents=True, exist_ok=True)
@@ -786,7 +786,7 @@ def prepare_parallel_runs(max_parallel: int):
 
     base_cfg_path = resolve_path(base_cfg_name, base=CONFIG_ROOT, suffix='.json', files_only=True)
     if not base_cfg_path.exists():
-        print(f"{base_cfg_name} config not found in generative_ts/config")
+        print(f"{base_cfg_name} config not found in generative_ts/infrastructure/config")
         raise SystemExit(1)
     base_cfg = json.loads(base_cfg_path.read_text())
 
@@ -1002,7 +1002,7 @@ def main() -> None:
         if "OPENBLAS_NUM_THREADS" not in os.environ:
             os.environ["OPENBLAS_NUM_THREADS"] = os.environ["TORCH_NUM_THREADS"]
 
-    from generative_ts.training.pretrain.run import train_model
+    from generative_ts.pipeline.training.pretrain.run import train_model
 
     if args.all or (not args.resume and not args.config):
         configs = prepare_parallel_runs(args.max_parallel)

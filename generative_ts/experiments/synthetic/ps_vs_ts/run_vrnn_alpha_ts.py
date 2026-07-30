@@ -7,8 +7,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.bandit.execution import ts_model
-from generative_ts.data.synthetic import AR1
+from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.modeling.data.synthetic import AR1
 
 
 from generative_ts.paths import PROJECT_ROOT

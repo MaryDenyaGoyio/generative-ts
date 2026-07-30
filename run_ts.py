@@ -21,9 +21,9 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from generative_ts.entropy_regularization.plotting import plot_regret_hyp, plot_regret_hyp_hyp
-from generative_ts.entropy_regularization.regret import run_reg_dec
-from generative_ts.bandit.execution import ts_model as run_thompson_sampling
+from generative_ts.methods.entropy_regularization.plotting import plot_regret_hyp, plot_regret_hyp_hyp
+from generative_ts.methods.entropy_regularization.regret import run_reg_dec
+from generative_ts.pipeline.bandit.execution import ts_model as run_thompson_sampling
 
 
 def parse_arguments() -> argparse.Namespace:

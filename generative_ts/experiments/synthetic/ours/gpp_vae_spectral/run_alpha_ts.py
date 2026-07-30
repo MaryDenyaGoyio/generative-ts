@@ -9,8 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from generative_ts.bandit.execution import ts_model
-from generative_ts.training.checkpoint import load_model_from_checkpoint
+from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoint
 
 
 from generative_ts.paths import PROJECT_ROOT

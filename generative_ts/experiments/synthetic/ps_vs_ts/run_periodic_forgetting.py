@@ -20,7 +20,7 @@ from generative_ts.experiments.synthetic.ours.oracle_diagnostics.oracle_guard im
     require_no_oracle_algorithms,
     require_not_oracle_algorithm,
 )
-from generative_ts.baselines import LARLAgent
+from generative_ts.methods.baselines import LARLAgent
 from generative_ts.experiments.synthetic.ps_vs_ts.framework_strength.benchmark import AgentConfig, _ci95, _mean_se
 from generative_ts.experiments.synthetic.ps_vs_ts.framework_strength.experiments import DiscountedGaussianTS, SlidingWindowGaussianTS
 

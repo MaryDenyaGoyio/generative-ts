@@ -1,0 +1,45 @@
+{
+  "model_type": "GPP_VAE",
+  "dataset_path": "generative_ts/infrastructure/artifacts/saves/datasets/gpp_vae_spectral/gpvae_soft_blob_T300_lt5_a1_r3_sig0.1_N1000",
+  "model": {
+    "vae": {
+      "x_dim": 1024,
+      "theta_dim": 2,
+      "encoder_hidden_dims": [
+        500
+      ],
+      "decoder_hidden_dims": [
+        500
+      ],
+      "recon_std": 0.1,
+      "min_std": 0.001,
+      "decoder_identity": false,
+      "encoder_identity_init": false
+    },
+    "kernel": {
+      "length_scale": 5.0,
+      "sigma_f": 1.0,
+      "T": 300
+    },
+    "optim": {
+      "vae_lr": 0.001,
+      "kernel_lr": 0.003,
+      "sigma_y_lr": 0.001
+    },
+    "posterior_jitter": 1e-05,
+    "solve_mode": "cholesky",
+    "train_samples": 1,
+    "ent_lambda": 0.0,
+    "debug_kernel_trace": false,
+    "debug_stats": false,
+    "debug_every": 10,
+    "debug_kld_threshold": -1000000.0
+  },
+  "train": {
+    "num_sequences": 1000,
+    "batch_size": 4,
+    "num_workers": 0,
+    "n_epochs": 100,
+    "learning_rate": 0.001
+  }
+}

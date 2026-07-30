@@ -14,8 +14,8 @@ import torch
 
 from generative_ts.paths import PROJECT_ROOT
 
-from generative_ts.bandit.execution import ts_model
-from generative_ts.training.pretrain.run import train_model
+from generative_ts.pipeline.bandit.execution import ts_model
+from generative_ts.pipeline.training.pretrain.run import train_model
 
 
 LOG_ROOT = ARTIFACT_LOGS_ROOT
@@ -94,7 +94,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument(
         "--config",
         type=str,
-        default="generative_ts/config/gpp_vae_gpvae_soft_blob.json",
+        default="generative_ts/infrastructure/config/gpp_vae_gpvae_soft_blob.json",
         help="Training config path",
     )
     ap.add_argument("--num-arms", type=int, default=10, help="TS arm count")

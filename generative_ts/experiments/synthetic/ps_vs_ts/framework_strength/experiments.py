@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
+from generative_ts.methods.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
 from generative_ts.experiments.synthetic.ours.oracle_diagnostics.oracle_guard import (
     add_oracle_diagnostic_arg,
     require_no_oracle_algorithms,

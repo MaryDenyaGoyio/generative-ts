@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from generative_ts.bandit.thompson_sampling import thompson_sampling
-from generative_ts.models.gpp_vae import GPP_VAE_ts
+from generative_ts.pipeline.bandit.thompson_sampling import thompson_sampling
+from generative_ts.modeling.models.gpp_vae import GPP_VAE_ts
 
 
 def main() -> None:

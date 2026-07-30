@@ -1,10 +1,13 @@
 """Canonical filesystem locations used by the package.
 
-Path ownership follows the package structure:
+Path ownership follows the five package areas:
 
-- source configuration lives under ``config/``;
-- generated outputs live under ``artifacts/``;
-- third-party checkouts live under ``external/repos/``.
+- reusable probability code lives under ``modeling/``;
+- training and bandit execution live under ``pipeline/``;
+- comparison and entropy methods live under ``methods/``;
+- runnable studies live under ``experiments/``;
+- configuration, generated outputs, tests, and upstream checkouts live under
+  ``infrastructure/``.
 
 Importing this module never creates directories.  Callers that write an
 artifact remain responsible for creating the specific destination they use.
@@ -15,8 +18,14 @@ from pathlib import Path
 PACKAGE_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = PACKAGE_ROOT.parent
 
-CONFIG_ROOT = PACKAGE_ROOT / "config"
-ARTIFACTS_ROOT = PACKAGE_ROOT / "artifacts"
+MODELING_ROOT = PACKAGE_ROOT / "modeling"
+PIPELINE_ROOT = PACKAGE_ROOT / "pipeline"
+METHODS_ROOT = PACKAGE_ROOT / "methods"
+EXPERIMENTS_ROOT = PACKAGE_ROOT / "experiments"
+INFRASTRUCTURE_ROOT = PACKAGE_ROOT / "infrastructure"
+
+CONFIG_ROOT = INFRASTRUCTURE_ROOT / "config"
+ARTIFACTS_ROOT = INFRASTRUCTURE_ROOT / "artifacts"
 LOGS_ROOT = ARTIFACTS_ROOT / "logs"
 PLOTS_ROOT = ARTIFACTS_ROOT / "plots"
 SAVES_ROOT = ARTIFACTS_ROOT / "saves"
@@ -24,7 +33,7 @@ DATASETS_ROOT = SAVES_ROOT / "datasets"
 REAL_WORLD_DATASETS_ROOT = DATASETS_ROOT / "real_world"
 MIND_DATA_ROOT = REAL_WORLD_DATASETS_ROOT / "mind"
 
-EXTERNAL_ROOT = PACKAGE_ROOT / "external"
+EXTERNAL_ROOT = INFRASTRUCTURE_ROOT / "external"
 EXTERNAL_REPOS_ROOT = EXTERNAL_ROOT / "repos"
 
 
@@ -34,9 +43,14 @@ __all__ = [
     "DATASETS_ROOT",
     "EXTERNAL_REPOS_ROOT",
     "EXTERNAL_ROOT",
+    "EXPERIMENTS_ROOT",
+    "INFRASTRUCTURE_ROOT",
     "LOGS_ROOT",
+    "METHODS_ROOT",
     "MIND_DATA_ROOT",
+    "MODELING_ROOT",
     "PACKAGE_ROOT",
+    "PIPELINE_ROOT",
     "PLOTS_ROOT",
     "PROJECT_ROOT",
     "REAL_WORLD_DATASETS_ROOT",

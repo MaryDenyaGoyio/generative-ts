@@ -26,7 +26,7 @@ from generative_ts.paths import PROJECT_ROOT
 import sys
 
 
-from generative_ts.baselines import (  # noqa: E402
+from generative_ts.methods.baselines import (  # noqa: E402
     LARLAgent,
     NeuralPESAgent,
     PSARAgent,
@@ -34,7 +34,7 @@ from generative_ts.baselines import (  # noqa: E402
     TSGenAgent,
     BetaPrior,
 )
-from generative_ts.data.real_world.mind import (  # noqa: E402
+from generative_ts.modeling.data.real_world.mind import (  # noqa: E402
     MINDRoundBundle,
     build_mind_bandit_bundle,
     bundle_summary,

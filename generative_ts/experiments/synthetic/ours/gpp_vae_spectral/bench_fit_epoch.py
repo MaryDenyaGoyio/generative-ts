@@ -7,8 +7,8 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from generative_ts.models.gpp_vae import GPP_VAE_ts
-from generative_ts.training.utils import DEVICE, prepare_train_data
+from generative_ts.modeling.models.gpp_vae import GPP_VAE_ts
+from generative_ts.pipeline.training.utils import DEVICE, prepare_train_data
 
 
 def _run_loop_mode(model: GPP_VAE_ts, y: torch.Tensor) -> dict[str, torch.Tensor]:

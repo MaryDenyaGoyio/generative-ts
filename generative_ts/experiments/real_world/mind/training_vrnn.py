@@ -24,13 +24,13 @@ LIVE_DIR = ARTIFACT_SAVES_ROOT / "MIND_VRNN_BANDIT" / "_latest"
 
 
 
-from generative_ts.data.real_world.mind import (
+from generative_ts.modeling.data.real_world.mind import (
     MINDRoundDataset,
     MINDWindowDataset,
     build_mind_bandit_bundle,
     bundle_summary,
 )
-from generative_ts.bandit.mind import MINDVRNNBandit
+from generative_ts.pipeline.bandit.mind import MINDVRNNBandit
 
 
 def _set_seed(seed: int) -> None:
@@ -161,7 +161,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument(
         "--config",
         type=str,
-        default="generative_ts/config/mind_vrnn_bandit.json",
+        default="generative_ts/infrastructure/config/mind_vrnn_bandit.json",
         help="JSON config path",
     )
     ap.add_argument("--epochs", type=int, default=None)

@@ -8,7 +8,7 @@ from typing import Callable
 import numpy as np
 
 from generative_ts.paths import SAVES_ROOT
-from generative_ts.baselines import (
+from generative_ts.methods.baselines import (
     L2TSAgent,
     LARLAgent,
     NeuralPESAgent,

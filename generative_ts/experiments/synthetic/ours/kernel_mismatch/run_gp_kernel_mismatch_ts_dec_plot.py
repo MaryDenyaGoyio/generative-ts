@@ -9,8 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tqdm import tqdm
 
-from generative_ts.entropy_regularization.regret import run_reg_dec
-from generative_ts.bandit.execution import ts_model
+from generative_ts.methods.entropy_regularization.regret import run_reg_dec
+from generative_ts.pipeline.bandit.execution import ts_model
 
 
 from generative_ts.paths import PROJECT_ROOT

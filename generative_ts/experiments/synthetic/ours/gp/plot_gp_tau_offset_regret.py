@@ -10,9 +10,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from generative_ts.bandit.thompson_sampling import thompson_sampling
-from generative_ts.models.gp import GP_ts
-from generative_ts.training.utils import load_outcome
+from generative_ts.pipeline.bandit.thompson_sampling import thompson_sampling
+from generative_ts.modeling.models.gp import GP_ts
+from generative_ts.pipeline.training.utils import load_outcome
 
 
 from generative_ts.paths import PROJECT_ROOT as ROOT

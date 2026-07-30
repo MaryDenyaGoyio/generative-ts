@@ -16,10 +16,10 @@ import torch
 
 from generative_ts.paths import PROJECT_ROOT
 
-from generative_ts.models.gp import GP_ts
-from generative_ts.models.gp import GP_add_ts
-from generative_ts.models.gp import GP_matern_ts
-from generative_ts.models.gp import GP_rq_ts
+from generative_ts.modeling.models.gp import GP_ts
+from generative_ts.modeling.models.gp import GP_add_ts
+from generative_ts.modeling.models.gp import GP_matern_ts
+from generative_ts.modeling.models.gp import GP_rq_ts
 
 
 def _read_json(path: Path) -> dict:
