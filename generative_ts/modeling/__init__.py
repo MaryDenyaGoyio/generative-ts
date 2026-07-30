@@ -1,1 +1,1 @@
-"""Generative models and the data processes they consume."""
+"""Reusable probability models and posterior inference implementations."""

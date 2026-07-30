@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from generative_ts.paths import MODELING_ROOT, PIPELINE_ROOT
+from generative_ts.paths import EXPERIMENTS_ROOT, MODELING_ROOT, PIPELINE_ROOT
 
 
 def test_pipeline_contains_no_dataset_specific_packages() -> None:
@@ -32,10 +32,18 @@ def test_pipeline_does_not_encode_concrete_dataset_or_experiment_boundaries() ->
     )
 
 
-def test_process_models_do_not_persist_or_execute_datasets() -> None:
-    process_source = (MODELING_ROOT / "processes" / "generators.py").read_text(
-        encoding="utf-8"
-    )
+def test_modeling_does_not_own_synthetic_data_processes() -> None:
+    assert not (MODELING_ROOT / "processes").exists()
+
+
+def test_synthetic_processes_do_not_persist_or_execute_datasets() -> None:
+    process_source = (
+        EXPERIMENTS_ROOT
+        / "synthetic"
+        / "data_generation"
+        / "processes"
+        / "generators.py"
+    ).read_text(encoding="utf-8")
     forbidden_fragments = (
         "np.save",
         "DATASETS_ROOT",

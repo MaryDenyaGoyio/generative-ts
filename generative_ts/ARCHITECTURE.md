@@ -7,11 +7,6 @@ chronology of individual experiments.
 
 1. `modeling/`
 
-   `modeling/processes/` owns synthetic data-generating distributions such as
-   GP, Matérn, rational-quadratic GP, and AR(1). A process defines the
-   ground-truth distribution used to create a dataset, but its parameters are
-   not inference inputs.
-
    `modeling/models/` owns generative distributions and posterior
    implementations. A trajectory model exposes samples from
 
@@ -64,9 +59,10 @@ chronology of individual experiments.
    persisted synthetic-data convention and oracle-regret evaluation used by
    synthetic TS studies. Model-matched baseline diagnostics that use true
    simulator dynamics are explicitly nested under `oracle_diagnostics/`.
-   `experiments/synthetic/data_generation/` chooses a process family,
-   instantiates its parameters, and persists sampled trajectories; the
-   process classes themselves remain pure stochastic families in `modeling/`.
+   `experiments/synthetic/data_generation/` owns the ground-truth stochastic
+   processes, chooses their fixed parameters, and persists sampled
+   trajectories. These process parameters define an experimental assumption
+   and are not inference inputs.
 
 5. `infrastructure/`
 
@@ -101,11 +97,12 @@ python -m generative_ts.experiments.synthetic.ours.gpp_vae_spectral.run_syntheti
 ## Dataset-assumption boundary
 
 A parser that only exposes persisted fields belongs to `infrastructure`.
-A parameterized stochastic family belongs to `modeling`. Any code that
-chooses a representation, truncation rule, candidate set, logging policy,
-reward, train/test population, or fixed simulator parameters belongs to the
-corresponding experiment. `pipeline` may execute these choices after they
-have been made, but it must not make them.
+A reusable inference distribution belongs to `modeling`. A ground-truth
+stochastic process used to generate synthetic data belongs to the synthetic
+experiment. Any code that chooses a representation, truncation rule,
+candidate set, logging policy, reward, train/test population, or fixed
+simulator parameters belongs to the corresponding experiment. `pipeline` may
+execute these choices after they have been made, but it must not make them.
 
 ## Fair-comparison boundary
 

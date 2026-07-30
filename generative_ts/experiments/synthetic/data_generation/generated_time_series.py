@@ -6,8 +6,9 @@ from pathlib import Path
 import numpy as np
 
 from generative_ts.infrastructure.datasets import save_generated_dataset
-from generative_ts.modeling.processes import AR1, GP, GP_ADD, GP_MATERN, GP_RQ
 from generative_ts.paths import DATASETS_ROOT
+
+from .processes import AR1, GP, GP_ADD, GP_MATERN, GP_RQ
 
 
 def _fmt_val(value: float) -> str:
