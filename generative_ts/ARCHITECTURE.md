@@ -7,9 +7,10 @@ chronology of individual experiments.
 
 1. `modeling/`
 
-   `modeling/data/` owns dataset parsing and generation. Synthetic generators
-   define a data-generating process but do not grant its parameters to an
-   inference model.
+   `modeling/processes/` owns synthetic data-generating distributions such as
+   GP, Matérn, rational-quadratic GP, and AR(1). A process defines the
+   ground-truth distribution used to create a dataset, but its parameters are
+   not inference inputs.
 
    `modeling/models/` owns generative distributions and posterior
    implementations. A trajectory model exposes samples from
@@ -23,9 +24,13 @@ chronology of individual experiments.
 
 2. `pipeline/`
 
+   `pipeline/data/` owns dataset resolution and real-world ingestion. It does
+   not define a probability model.
+
    `pipeline/training/` owns reusable pretraining protocols, optimizers,
-   logging, and checkpoint reconstruction. Variational training minimizes
-   objectives of the form
+   objectives, logging, and checkpoint reconstruction. Entropy
+   regularization is a training objective here rather than a standalone
+   method family. Variational training minimizes objectives of the form
 
    `NLL + beta * KL + regularization`.
 
@@ -34,15 +39,14 @@ chronology of individual experiments.
 
    `pipeline/bandit/` owns bandit task contracts and online execution.
    Thompson sampling consumes a model's filtering posterior but does not
-   define or train that model.
+   define or train that model. Comparison agents live in
+   `pipeline/bandit/baselines/` because they map bandit histories to actions.
 
-3. `methods/`
+3. `analysis/`
 
-   `methods/baselines/` contains independent comparison algorithms, one
-   implementation per baseline family.
-
-   `methods/entropy_regularization/` contains reusable entropy objectives,
-   information metrics, regret decomposition, and plotting primitives.
+   Information-theoretic quantities, regret decomposition, and reusable
+   visualization functions live here. Analysis may consume model and pipeline
+   outputs but does not train a model or choose an online action.
 
 4. `experiments/`
 
@@ -62,11 +66,14 @@ chronology of individual experiments.
 
 ## Dependency direction
 
-`modeling/data -> modeling/models -> pipeline/training`
+`modeling -> pipeline`
 
-`modeling/data + modeling/models -> pipeline/bandit`
+`analysis/information_theoretic -> pipeline/bandit` for optional online
+diagnostics.
 
-`modeling + pipeline + methods -> experiments`
+`modeling + pipeline -> analysis/regret + analysis/plotting`
+
+`modeling + pipeline + analysis -> experiments`
 
 Core modules must not import experiment scripts. Experiment scripts should be
 run as modules, for example:

@@ -20,7 +20,7 @@ from matplotlib.patches import Patch
 import numpy as np
 import torch
 
-from generative_ts.methods.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
+from generative_ts.pipeline.bandit.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
 
 
 from generative_ts.paths import PROJECT_ROOT

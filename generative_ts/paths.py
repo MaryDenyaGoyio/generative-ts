@@ -3,8 +3,8 @@
 Path ownership follows the five package areas:
 
 - reusable probability code lives under ``modeling/``;
-- training and bandit execution live under ``pipeline/``;
-- comparison and entropy methods live under ``methods/``;
+- data ingestion, training, and bandit execution live under ``pipeline/``;
+- information, regret, and visualization diagnostics live under ``analysis/``;
 - runnable studies live under ``experiments/``;
 - configuration, generated outputs, tests, and upstream checkouts live under
   ``infrastructure/``.
@@ -20,7 +20,7 @@ PROJECT_ROOT = PACKAGE_ROOT.parent
 
 MODELING_ROOT = PACKAGE_ROOT / "modeling"
 PIPELINE_ROOT = PACKAGE_ROOT / "pipeline"
-METHODS_ROOT = PACKAGE_ROOT / "methods"
+ANALYSIS_ROOT = PACKAGE_ROOT / "analysis"
 EXPERIMENTS_ROOT = PACKAGE_ROOT / "experiments"
 INFRASTRUCTURE_ROOT = PACKAGE_ROOT / "infrastructure"
 
@@ -38,6 +38,7 @@ EXTERNAL_REPOS_ROOT = EXTERNAL_ROOT / "repos"
 
 
 __all__ = [
+    "ANALYSIS_ROOT",
     "ARTIFACTS_ROOT",
     "CONFIG_ROOT",
     "DATASETS_ROOT",
@@ -46,7 +47,6 @@ __all__ = [
     "EXPERIMENTS_ROOT",
     "INFRASTRUCTURE_ROOT",
     "LOGS_ROOT",
-    "METHODS_ROOT",
     "MIND_DATA_ROOT",
     "MODELING_ROOT",
     "PACKAGE_ROOT",

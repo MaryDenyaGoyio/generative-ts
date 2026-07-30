@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from generative_ts.methods.entropy_regularization.plotting import (
+from generative_ts.analysis.plotting.bandit import (
     plot_reg_star_dag_vs_reg_dag_pi_by_tau1_tau2_each_lmbd,
     plot_regret_hyp_add,
 )

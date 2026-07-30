@@ -24,7 +24,7 @@ LIVE_DIR = ARTIFACT_SAVES_ROOT / "MIND_VRNN_BANDIT" / "_latest"
 
 
 
-from generative_ts.modeling.data.real_world.mind import (
+from generative_ts.pipeline.data.real_world.mind import (
     MINDRoundDataset,
     MINDWindowDataset,
     build_mind_bandit_bundle,

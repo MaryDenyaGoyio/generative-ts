@@ -12,7 +12,7 @@ import numpy as np
 
 from generative_ts.paths import SAVES_ROOT
 
-from generative_ts.methods.entropy_regularization.information import one_arm_gaussian_info_metrics
+from generative_ts.analysis.information_theoretic.gaussian import one_arm_gaussian_info_metrics
 
 DEFAULT_TS = (
     SAVES_ROOT

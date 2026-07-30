@@ -8,14 +8,14 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from generative_ts.methods.entropy_regularization.regret import run_reg_dec
-from generative_ts.methods.entropy_regularization.plotting import (
+from generative_ts.analysis.regret.decomposition import run_reg_dec
+from generative_ts.analysis.plotting.bandit import (
     plot_reg_star_dag_vs_reg_dag_pi_by_tau1_tau2_each_lmbd,
     plot_regret_hyp_add,
     plot_tau1_tau2_by_lmbd,
 )
 from generative_ts.pipeline.bandit.execution import ts_model
-from generative_ts.modeling.data.synthetic import generate_dataset
+from generative_ts.modeling.processes import generate_dataset
 from generative_ts.pipeline.training.pretrain.run import train_model
 
 

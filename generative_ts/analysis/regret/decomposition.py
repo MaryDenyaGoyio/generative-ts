@@ -13,7 +13,9 @@ from generative_ts.modeling.models.gp import GP_add_ts
 from generative_ts.modeling.models.gp import GP_matern_ts
 from generative_ts.modeling.models.gp import GP_rq_ts
 from generative_ts.pipeline.training.checkpoint import load_model_from_checkpoint
-from .information import one_arm_gaussian_info_metrics
+from generative_ts.analysis.information_theoretic.gaussian import (
+    one_arm_gaussian_info_metrics,
+)
 
 def _cuda_device(gpu_device: str = "cuda") -> torch.device:
     if (not torch.cuda.is_available()) or int(torch.cuda.device_count()) < 1:

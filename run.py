@@ -591,7 +591,7 @@ def _ensure_gp_dataset(
     if (ds / "config.json").exists() and (ds / "outcome_Y.npy").exists() and (ds / "latent_theta.npy").exists():
         return ds, False
 
-    from generative_ts.modeling.data.synthetic import GP
+    from generative_ts.modeling.processes import GP
 
     dataset_root.mkdir(parents=True, exist_ok=True)
     ds.mkdir(parents=True, exist_ok=True)
@@ -629,7 +629,7 @@ def _ensure_gp_add_dataset(
     if (ds / "config.json").exists() and (ds / "outcome_Y.npy").exists() and (ds / "latent_theta.npy").exists():
         return ds, False
 
-    from generative_ts.modeling.data.synthetic import GP_ADD
+    from generative_ts.modeling.processes import GP_ADD
 
     dataset_root.mkdir(parents=True, exist_ok=True)
     ds.mkdir(parents=True, exist_ok=True)

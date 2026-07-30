@@ -5,8 +5,8 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from generative_ts.methods.entropy_regularization.regret import run_reg_dec
-from generative_ts.methods.entropy_regularization.plotting import (
+from generative_ts.analysis.regret.decomposition import run_reg_dec
+from generative_ts.analysis.plotting.bandit import (
     plot_reg_star_dag_vs_reg_dag_pi_by_tau_alpha_each_lmbd,
     plot_regret_hyp_rq,
     plot_tau_alpha_by_lmbd,

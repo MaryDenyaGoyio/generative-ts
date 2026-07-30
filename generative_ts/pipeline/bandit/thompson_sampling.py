@@ -12,7 +12,7 @@ from generative_ts.modeling.models.gp import GP_add_ts
 from generative_ts.modeling.models.gp import GP_rq_ts
 from generative_ts.modeling.models.gpp_vae import GPP_VAE_ts
 from generative_ts.modeling.models.vrnn import VRNN_ts
-from generative_ts.methods.entropy_regularization.information import one_arm_gaussian_info_metrics
+from generative_ts.analysis.information_theoretic.gaussian import one_arm_gaussian_info_metrics
 
 from .tasks import BanditBatch
 

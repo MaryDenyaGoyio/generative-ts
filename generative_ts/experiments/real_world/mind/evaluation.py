@@ -27,7 +27,7 @@ from generative_ts.paths import PROJECT_ROOT
 
 
 
-from generative_ts.modeling.data.real_world.mind import (  # noqa: E402
+from generative_ts.pipeline.data.real_world.mind import (  # noqa: E402
     MINDRoundBundle,
     MINDRoundDataset,
     MINDWindowDataset,

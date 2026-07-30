@@ -6,7 +6,7 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from generative_ts.methods.entropy_regularization.regret import run_reg_dec
+from generative_ts.analysis.regret.decomposition import run_reg_dec
 
 
 def main() -> None:

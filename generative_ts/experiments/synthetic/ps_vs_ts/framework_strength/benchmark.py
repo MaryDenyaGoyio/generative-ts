@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.methods.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
+from generative_ts.pipeline.bandit.baselines import LARLAgent, NeuralPESAgent, RNLPSAgent
 from generative_ts.experiments.synthetic.ps_vs_ts.framework_strength.experiments import (
     AR1LinearEnv,
     DiscountedGaussianTS,

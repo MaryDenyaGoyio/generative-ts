@@ -8,7 +8,7 @@ import numpy as np
 import torch
 import yaml
 
-from generative_ts.modeling.data.paths import resolve_dataset_dir
+from generative_ts.pipeline.data.paths import resolve_dataset_dir
 from generative_ts.paths import CONFIG_ROOT, PROJECT_ROOT
 
 

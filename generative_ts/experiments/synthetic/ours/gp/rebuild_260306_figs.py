@@ -5,8 +5,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generative_ts.methods.entropy_regularization.regret import run_reg_dec
-from generative_ts.methods.entropy_regularization.plotting import plot_regret_hyp, plot_ts
+from generative_ts.analysis.regret.decomposition import run_reg_dec
+from generative_ts.analysis.plotting.bandit import plot_regret_hyp, plot_ts
 from generative_ts.paths import PLOTS_ROOT, PROJECT_ROOT, SAVES_ROOT
 
 

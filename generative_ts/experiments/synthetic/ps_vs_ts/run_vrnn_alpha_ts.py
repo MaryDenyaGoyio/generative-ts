@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from generative_ts.pipeline.bandit.execution import ts_model
-from generative_ts.modeling.data.synthetic import AR1
+from generative_ts.modeling.processes import AR1
 
 
 from generative_ts.paths import PROJECT_ROOT

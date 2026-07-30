@@ -12,7 +12,7 @@ from tqdm import tqdm
 from run import _ensure_gp_dataset
 from generative_ts.pipeline.training.pretrain.run import train_model
 from generative_ts.pipeline.bandit.execution import ts_model
-from generative_ts.methods.entropy_regularization.plotting import plot_regret_hyp
+from generative_ts.analysis.plotting.bandit import plot_regret_hyp
 
 
 from generative_ts.paths import PROJECT_ROOT

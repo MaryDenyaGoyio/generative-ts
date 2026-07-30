@@ -12,7 +12,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import TwoSlopeNorm
 
-from .information import one_arm_gaussian_info_metrics
+from generative_ts.analysis.information_theoretic.gaussian import (
+    one_arm_gaussian_info_metrics,
+)
 
 
 def _trimmed_mean(x, trim_ratio: float = 0.05) -> float:
